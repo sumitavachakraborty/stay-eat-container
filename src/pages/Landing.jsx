@@ -1,59 +1,251 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import AnnouncementBar from '../components/AnnouncementBar.jsx';
 import TopNav from '../components/TopNav.jsx';
 import SearchBar from '../components/SearchBar.jsx';
 import CategoryStrip from '../components/CategoryStrip.jsx';
+import FiltersPanel, { EMPTY_FILTERS } from '../components/FiltersPanel.jsx';
 import PropertyCard from '../components/PropertyCard.jsx';
 import BottomTabBar from '../components/BottomTabBar.jsx';
+import Banner from '../components/Banner.jsx';
+import Icon from '../components/Icon.jsx';
 import { getProperties, getCategories } from '../lib/api.js';
+import { useConfig } from '../lib/ConfigContext.jsx';
+
+// The URL is the source of truth for the whole query, so a search is
+// shareable, survives a refresh, and works with the back button.
+const QUERY_KEYS = [
+  'where', 'near_lat', 'near_lng', 'radius_km',
+  'check_in', 'check_out', 'guests',
+  'category', 'property_type', 'min_price', 'max_price',
+  'bedrooms', 'min_rating', 'amenity_ids', 'sort',
+];
+
+function paramsToQuery(sp) {
+  const q = {};
+  QUERY_KEYS.forEach((k) => {
+    const v = sp.get(k);
+    if (v) q[k] = k === 'amenity_ids' ? v.split(',').filter(Boolean) : v;
+  });
+  if (!q.amenity_ids) q.amenity_ids = [];
+  if (!q.sort) q.sort = 'recommended';
+  return q;
+}
+
+function niceRange(check_in, check_out) {
+  if (!check_in || !check_out) return null;
+  const fmt = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return `${fmt(check_in)} – ${fmt(check_out)}`;
+}
 
 export default function Landing() {
+  const { error: configError } = useConfig();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const query = useMemo(() => paramsToQuery(searchParams), [searchParams]);
+
   const [properties, setProperties] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [showTotal, setShowTotal] = useState(true);
+
+  // Writes the query back into the URL, dropping empties so links stay clean.
+  const commit = useCallback(
+    (patch) => {
+      const next = { ...query, ...patch };
+      const sp = new URLSearchParams();
+      QUERY_KEYS.forEach((k) => {
+        const v = next[k];
+        if (Array.isArray(v)) {
+          if (v.length) sp.set(k, v.join(','));
+        } else if (v !== undefined && v !== null && v !== '' && !(k === 'sort' && v === 'recommended')) {
+          sp.set(k, v);
+        }
+      });
+      setSearchParams(sp, { replace: false });
+    },
+    [query, setSearchParams],
+  );
 
   useEffect(() => {
-    async function load() {
-      const [props, cats] = await Promise.all([getProperties(), getCategories()]);
-      setProperties(props);
-      setCategories(cats);
-      setLoading(false);
-    }
-    load();
+    getCategories()
+      .then(setCategories)
+      .catch(() => setCategories([]));
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+    getProperties(query)
+      .then(({ properties: list }) => {
+        if (cancelled) return;
+        setProperties(list);
+      })
+      .catch((err) => {
+        if (!cancelled) setLoadError(err);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Everything except the search pill's own fields counts as a "filter".
+  const filterValue = {
+    property_type: query.property_type || '',
+    min_price: query.min_price || '',
+    max_price: query.max_price || '',
+    bedrooms: query.bedrooms || '',
+    min_rating: query.min_rating || '',
+    amenity_ids: query.amenity_ids || [],
+    sort: query.sort || 'recommended',
+  };
+
+  const activeFilterCount =
+    (filterValue.property_type ? 1 : 0) +
+    (filterValue.min_price || filterValue.max_price ? 1 : 0) +
+    (filterValue.bedrooms ? 1 : 0) +
+    (filterValue.min_rating ? 1 : 0) +
+    filterValue.amenity_ids.length +
+    (filterValue.sort !== 'recommended' ? 1 : 0);
+
+  const isGeo = Boolean(query.near_lat && query.near_lng);
+
+  const searchChips = [
+    query.where && {
+      key: 'where',
+      label: query.where,
+      clear: { where: '', near_lat: '', near_lng: '', radius_km: '' },
+    },
+    isGeo && {
+      key: 'radius',
+      label: `within ${Math.round(Number(query.radius_km) || 75)} km`,
+      clear: { near_lat: '', near_lng: '', radius_km: '' },
+    },
+    niceRange(query.check_in, query.check_out) && {
+      key: 'dates',
+      label: niceRange(query.check_in, query.check_out),
+      clear: { check_in: '', check_out: '' },
+    },
+    query.guests && { key: 'guests', label: `${query.guests} guests`, clear: { guests: '' } },
+    query.category && {
+      key: 'category',
+      label: categories.find((c) => c.id === query.category)?.label || query.category,
+      clear: { category: '' },
+    },
+  ].filter(Boolean);
+
+  const hasAnyQuery = searchChips.length > 0 || activeFilterCount > 0;
+
+  function clearEverything() {
+    setSearchParams(new URLSearchParams());
+  }
 
   return (
     <div className="app" style={{ minHeight: '100vh' }}>
       <AnnouncementBar />
       <TopNav />
 
-      {/* Search bar section */}
       <div className="searchbar-section">
-        <SearchBar />
+        <SearchBar
+          value={query}
+          onSearch={(next) => commit(next)}
+        />
       </div>
 
-      <CategoryStrip categories={categories} />
+      <CategoryStrip
+        categories={categories}
+        activeCategory={query.category || ''}
+        onCategoryChange={(category) => commit({ category })}
+        onOpenFilters={() => setFiltersOpen(true)}
+        activeFilterCount={activeFilterCount}
+        showTotal={showTotal}
+        onToggleTotal={() => setShowTotal((v) => !v)}
+      />
 
-      {/* Property grid */}
       <div className="property-grid-section">
-        <div className="mono" style={{ marginBottom: 14 }}>Near you · Boulder, CO</div>
+        {(loadError || configError) && (
+          <Banner tone="error" title="We can't reach stay and eat right now">
+            {(loadError || configError).message} Nothing below is cached, so the page will fill in
+            as soon as the connection is back.
+          </Banner>
+        )}
+
+        {/* Active query summary */}
+        <div className="results-head">
+          <div>
+            <div className="mono">
+              {loading
+                ? 'Searching…'
+                : `${properties.length} stay${properties.length === 1 ? '' : 's'}${
+                    query.where ? `${isGeo ? ' near ' : ' in '}${query.where}` : ' · near you'
+                  }`}
+            </div>
+            {searchChips.length > 0 && (
+              <div className="results-chips">
+                {searchChips.map((chip) => (
+                  <button key={chip.key} className="results-chip" onClick={() => commit(chip.clear)}>
+                    {chip.label}
+                    <Icon.X size={11} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {hasAnyQuery && (
+            <button className="btn-secondary" onClick={clearEverything}>
+              Clear all
+            </button>
+          )}
+        </div>
 
         {loading ? (
-          <div className="skeleton-grid">
+          <div className="property-grid">
             {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} style={{ aspectRatio: '1/1', borderRadius: 22, background: 'var(--c-stone)', animation: 'fade-in .5s ease both' }} />
+              <div key={i} className="card-skeleton" />
             ))}
+          </div>
+        ) : properties.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-state-icon"><Icon.Search size={26} /></div>
+            <h2>No stays match this search</h2>
+            <p>
+              Try widening the dates, raising the price ceiling, or clearing a filter or two.
+            </p>
+            <button className="btn-primary" onClick={clearEverything}>Reset search</button>
           </div>
         ) : (
           <div className="property-grid">
             {properties.map((p, i) => (
-              <PropertyCard key={p.id} p={p} idx={i} />
+              <PropertyCard
+                key={p.id}
+                p={p}
+                idx={i}
+                nights={query.check_in && query.check_out ? undefined : null}
+                showTotal={showTotal}
+                searchQuery={{ check_in: query.check_in, check_out: query.check_out, guests: query.guests }}
+              />
             ))}
           </div>
         )}
       </div>
 
-      {/* Floating bottom tab bar — visible on mobile only */}
+      <FiltersPanel
+        open={filtersOpen}
+        value={filterValue}
+        resultCount={loading ? undefined : properties.length}
+        onClose={() => setFiltersOpen(false)}
+        onApply={(next) => {
+          setFiltersOpen(false);
+          commit(next);
+        }}
+      />
+
       <BottomTabBar />
     </div>
   );

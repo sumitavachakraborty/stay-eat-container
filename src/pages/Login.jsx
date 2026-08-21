@@ -1,203 +1,174 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import Logo from '../components/Logo.jsx';
-import { login } from '../lib/api.js';
+import AuthField from '../components/AuthField.jsx';
+import Banner from '../components/Banner.jsx';
+import { useAuth } from '../lib/AuthContext.jsx';
+import { ApiError } from '../lib/api.js';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Login() {
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');
+  const location = useLocation();
+  const { login } = useAuth();
+
+  // Where to land after signing in — set by whatever sent us here.
+  const returnTo = location.state?.from || '/';
+  const notice = location.state?.notice || null;
+
+  const [email, setEmail] = useState(location.state?.email || '');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [banner, setBanner] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+
+  function validate() {
+    const errors = {};
+    if (!email.trim()) errors.email = 'Enter your email address';
+    else if (!EMAIL_RE.test(email.trim())) errors.email = "That doesn't look like a valid email address";
+    if (!password) errors.password = 'Enter your password';
+    return errors;
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
-    setError('');
+    setBanner(null);
+
+    const errors = validate();
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      setBanner({ tone: 'warning', title: 'Check the highlighted fields', text: 'We need both an email and a password to sign you in.' });
+      return;
+    }
+
     setLoading(true);
     try {
-      const data = await login(email, password);
-      const token = data.token ?? data.access_token ?? data.jwt;
-      if (!token) throw new Error('No token in response');
-      localStorage.setItem('se_token', token);
-      navigate('/');
+      const user = await login(email.trim(), password);
+      navigate(user.role === 'host' ? '/' : returnTo, { replace: true });
     } catch (err) {
-      setError(err.message || 'Login failed. Check your credentials.');
+      if (err instanceof ApiError) {
+        setFieldErrors(err.fields || {});
+        if (err.code === 'user_not_found') {
+          setBanner({
+            tone: 'error',
+            title: 'No account found',
+            text: 'We have no account for that email address.',
+            action: { label: 'Create one instead →', to: '/signup' },
+          });
+        } else if (err.code === 'network') {
+          setBanner({ tone: 'error', title: 'Connection problem', text: err.message });
+        } else {
+          setBanner({ tone: 'error', title: 'Sign-in failed', text: err.message });
+        }
+      } else {
+        setBanner({ tone: 'error', title: 'Sign-in failed', text: 'Something unexpected went wrong. Please try again.' });
+      }
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div
-      className="app"
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'var(--c-canvas)',
-        padding: '0 16px',
-      }}
-    >
-      {/* Card */}
-      <div
-        className="login-card"
-        style={{
-          border: '1px solid var(--c-hairline)',
-          borderRadius: 22,
-          padding: '40px 40px 36px',
-          background: '#fff',
-          boxShadow: '0 8px 40px rgba(0,0,0,.06)',
-        }}
-      >
-        {/* Logo */}
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 32 }}>
+    <div className="app auth-page">
+      <div className="login-card auth-card">
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 28 }}>
           <Logo size={30} />
         </div>
 
-        <h1
-          style={{
-            fontFamily: 'var(--f-display)',
-            fontSize: 26,
-            fontWeight: 500,
-            letterSpacing: '-0.02em',
-            margin: '0 0 6px',
-            color: 'var(--c-near-black)',
-            textAlign: 'center',
-          }}
-        >
-          Welcome back
-        </h1>
-        <p style={{ color: 'var(--c-slate)', fontSize: 14, textAlign: 'center', margin: '0 0 28px' }}>
-          Sign in to book your next stay
-        </p>
+        <h1 className="auth-title">Welcome back</h1>
+        <p className="auth-subtitle">Sign in to book your next stay</p>
+
+        {notice && <Banner tone="info">{notice}</Banner>}
+
+        {banner && (
+          <Banner tone={banner.tone} title={banner.title} onDismiss={() => setBanner(null)}>
+            {banner.text}
+            {banner.action && (
+              <>
+                {' '}
+                <Link to={banner.action.to} state={{ email }} style={{ color: 'inherit', fontWeight: 600 }}>
+                  {banner.action.label}
+                </Link>
+              </>
+            )}
+          </Banner>
+        )}
 
         <form onSubmit={handleSubmit} noValidate>
-          {/* Email */}
-          <label style={{ display: 'block', marginBottom: 16 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-near-black)', display: 'block', marginBottom: 6 }}>
-              Email address
-            </span>
-            <input
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              placeholder="you@example.com"
-              style={{
-                width: '100%',
-                padding: '12px 16px',
-                border: '1px solid var(--c-hairline)',
-                borderRadius: 12,
-                fontSize: 14,
-                fontFamily: 'var(--f-body)',
-                color: 'var(--c-ink)',
-                background: '#fff',
-                outline: 'none',
-                transition: 'border-color .15s',
-              }}
-              onFocus={(e) => { e.target.style.borderColor = 'var(--c-near-black)'; }}
-              onBlur={(e)  => { e.target.style.borderColor = 'var(--c-hairline)'; }}
-            />
-          </label>
-
-          {/* Password */}
-          <label style={{ display: 'block', marginBottom: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-near-black)', display: 'block', marginBottom: 6 }}>
-              Password
-            </span>
-            <input
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              placeholder="••••••••"
-              style={{
-                width: '100%',
-                padding: '12px 16px',
-                border: '1px solid var(--c-hairline)',
-                borderRadius: 12,
-                fontSize: 14,
-                fontFamily: 'var(--f-body)',
-                color: 'var(--c-ink)',
-                background: '#fff',
-                outline: 'none',
-                transition: 'border-color .15s',
-              }}
-              onFocus={(e) => { e.target.style.borderColor = 'var(--c-near-black)'; }}
-              onBlur={(e)  => { e.target.style.borderColor = 'var(--c-hairline)'; }}
-            />
-          </label>
-
-          {/* Error */}
-          {error && (
-            <div
-              style={{
-                marginBottom: 12,
-                padding: '10px 14px',
-                background: '#fff0f0',
-                border: '1px solid #f5c0c0',
-                borderRadius: 10,
-                fontSize: 13,
-                color: 'var(--c-error)',
-              }}
-            >
-              {error}
-            </div>
-          )}
-
-          {/* Submit */}
-          <button
-            type="submit"
-            className="btn-primary"
-            disabled={loading}
-            style={{
-              width: '100%',
-              justifyContent: 'center',
-              padding: '14px',
-              marginTop: 16,
-              opacity: loading ? 0.7 : 1,
+          <AuthField
+            label="Email address"
+            type="email"
+            autoComplete="email"
+            autoFocus
+            placeholder="you@example.com"
+            value={email}
+            onChange={(v) => {
+              setEmail(v);
+              if (fieldErrors.email) setFieldErrors((f) => ({ ...f, email: undefined }));
             }}
+            error={fieldErrors.email}
+          />
+
+          <AuthField
+            label="Password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password"
+            placeholder="••••••••"
+            value={password}
+            onChange={(v) => {
+              setPassword(v);
+              if (fieldErrors.password) setFieldErrors((f) => ({ ...f, password: undefined }));
+            }}
+            error={fieldErrors.password}
           >
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="auth-reveal"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
+          </AuthField>
+
+          <button type="submit" className="btn-primary auth-submit" disabled={loading}>
             {loading ? 'Signing in…' : 'Continue'}
           </button>
         </form>
 
-        {/* Divider */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '22px 0' }}>
-          <div style={{ flex: 1, height: 1, background: 'var(--c-hairline)' }} />
-          <span style={{ fontSize: 12, color: 'var(--c-muted)' }}>or</span>
-          <div style={{ flex: 1, height: 1, background: 'var(--c-hairline)' }} />
+        <div className="auth-divider">
+          <span>or</span>
         </div>
 
-        {/* Sign-up link */}
-        <p style={{ textAlign: 'center', fontSize: 14, color: 'var(--c-slate)', margin: 0 }}>
+        <p className="auth-alt">
           New to stay and eat?{' '}
-          <Link
-            to="/signup"
-            style={{ color: 'var(--c-coral)', fontWeight: 600, textDecoration: 'none' }}
-          >
+          <Link to="/signup" state={{ email }} className="auth-link">
             Create an account
           </Link>
         </p>
+
+        <div className="auth-demo">
+          <div className="mono" style={{ marginBottom: 8 }}>Demo accounts</div>
+          <button
+            type="button"
+            className="auth-demo-btn"
+            onClick={() => { setEmail('sneha@stayandeat.test'); setPassword('password'); setFieldErrors({}); }}
+          >
+            Traveller · sneha@stayandeat.test
+          </button>
+          <button
+            type="button"
+            className="auth-demo-btn"
+            onClick={() => { setEmail('aarti@stayandeat.test'); setPassword('password'); setFieldErrors({}); }}
+          >
+            Host · aarti@stayandeat.test
+          </button>
+        </div>
       </div>
 
-      {/* Back link */}
-      <button
-        onClick={() => navigate('/')}
-        style={{
-          marginTop: 24,
-          background: 'none',
-          border: 0,
-          cursor: 'pointer',
-          fontSize: 13,
-          color: 'var(--c-slate)',
-          fontFamily: 'var(--f-body)',
-        }}
-      >
+      <button onClick={() => navigate('/')} className="auth-back">
         ← Back to stay and eat
       </button>
     </div>

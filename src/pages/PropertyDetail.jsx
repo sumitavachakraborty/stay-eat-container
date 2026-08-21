@@ -1,383 +1,489 @@
-import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
-import { getProperty } from '../lib/api.js';
+import Banner from '../components/Banner.jsx';
+import ReviewSection from '../components/ReviewSection.jsx';
+import { getProperty, getPropertyAvailability, createBooking, sendMessage, ApiError } from '../lib/api.js';
+import { useAuth } from '../lib/AuthContext.jsx';
+import { useRegion } from '../lib/RegionContext.jsx';
+import { useConfigValue } from '../lib/ConfigContext.jsx';
 
-const AMENITIES = [
-  { i: 'Wifi',     l: 'Fiber Wi-Fi · 600 Mbps' },
-  { i: 'Bed',      l: 'Memory-foam queen bed' },
-  { i: 'Coffee',   l: 'Slow-pour coffee bar' },
-  { i: 'Mountain', l: 'Lake & ridge views' },
-  { i: 'Tree',     l: 'Private forest plot' },
-  { i: 'Sparkle',  l: 'Pre-cleaned' },
-];
+const PLACEHOLDER =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="700"><rect width="900" height="700" fill="%23eeece7"/></svg>');
 
-const EXTRA_PHOTOS = [
-  'https://images.unsplash.com/photo-1502784444187-359ac186c5bb?w=900',
-  'https://images.unsplash.com/photo-1542718610-a1d656d1884c?w=900',
-  'https://images.unsplash.com/photo-1493809842364-78817add7ffb?w=900',
-  'https://images.unsplash.com/photo-1518780664697-55e3ad937233?w=900',
-];
+const today = () => new Date().toISOString().slice(0, 10);
+const addDays = (iso, n) => {
+  const d = new Date(`${iso}T00:00:00`);
+  d.setDate(d.getDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+const nightsBetween = (a, b) => {
+  if (!a || !b) return 0;
+  const n = Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / 86400000);
+  return n > 0 ? n : 0;
+};
+const prettyDate = (iso) =>
+  iso ? new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
 
-const BOOKED_DAYS = [4, 5, 6, 11, 17, 18];
 
 export default function PropertyDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { isSignedIn, user } = useAuth();
+  const { format } = useRegion();
+  const amenityIcons = useConfigValue('amenity_icon_map', {});
+
   const [p, setP] = useState(null);
-  const [month] = useState('March 2026');
-  const [range, setRange] = useState({ in: 23, out: 28 });
+  const [loading, setLoading] = useState(true);
+
+  const [checkIn, setCheckIn] = useState(searchParams.get('check_in') || '');
+  const [checkOut, setCheckOut] = useState(searchParams.get('check_out') || '');
+  const [guests, setGuests] = useState(Number(searchParams.get('guests')) || 1);
+  const [note, setNote] = useState('');
+
+  const [availability, setAvailability] = useState(null);
+  const [banner, setBanner] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmed, setConfirmed] = useState(null);
+
+  const [messageOpen, setMessageOpen] = useState(false);
+  const [messageBody, setMessageBody] = useState('');
+  const [messageSent, setMessageSent] = useState(false);
 
   useEffect(() => {
-    getProperty(id).then(setP);
+    setLoading(true);
+    getProperty(id)
+      .then(setP)
+      .finally(() => setLoading(false));
   }, [id]);
 
-  // Calendar grid — 35 cells, March starts on Sunday offset 5
-  const days = Array.from({ length: 35 }, (_, i) => {
-    const d = i - 5;
-    return d >= 1 && d <= 31 ? d : null;
-  });
+  // Re-check availability whenever the range changes.
+  const refreshAvailability = useCallback(() => {
+    if (!id) return;
+    getPropertyAvailability(id, { check_in: checkIn, check_out: checkOut })
+      .then(setAvailability)
+      .catch(() => setAvailability(null));
+  }, [id, checkIn, checkOut]);
 
-  const nights = range.out - range.in;
-  const cleaning = 80;
-  const total = p ? p.price * nights + cleaning : 0;
+  useEffect(() => {
+    refreshAvailability();
+  }, [refreshAvailability]);
 
-  if (!p) {
+  const nights = nightsBetween(checkIn, checkOut);
+  const nightly = Number(p?.price) || 0;
+  const cleaning = Number(p?.cleaning_fee) || 0;
+  const subtotal = nightly * nights;
+  const total = subtotal + (nights > 0 ? cleaning : 0);
+
+  const capacity = p?.max_guests || p?.guests || null;
+  const unavailable = availability?.available === false;
+
+  const photos = useMemo(() => {
+    const list = Array.isArray(p?.photos) ? p.photos.filter(Boolean) : [];
+    return list.length > 0 ? list : [PLACEHOLDER];
+  }, [p]);
+
+  function validate() {
+    const errors = {};
+    if (!checkIn) errors.check_in = 'Pick a check-in date';
+    if (!checkOut) errors.check_out = 'Pick a check-out date';
+    if (checkIn && checkOut && checkOut <= checkIn) errors.check_out = 'Check-out must be after check-in';
+    if (checkIn && checkIn < today()) errors.check_in = "That date has already passed";
+    if (!guests || guests < 1) errors.guests = 'At least one guest';
+    if (capacity && guests > capacity) errors.guests = `This stay sleeps ${capacity}`;
+    return errors;
+  }
+
+  async function handleReserve(e) {
+    e.preventDefault();
+    setBanner(null);
+
+    if (!isSignedIn) {
+      navigate('/login', {
+        state: { from: `/property/${id}`, notice: 'Sign in to reserve this stay.' },
+      });
+      return;
+    }
+
+    const errors = validate();
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      setBanner({ tone: 'warning', title: 'Check your dates', text: 'Fix the highlighted fields to continue.' });
+      return;
+    }
+
+    if (unavailable) {
+      setBanner({ tone: 'error', title: 'Those dates are taken', text: 'Pick a different range — the booked dates are listed below the calendar.' });
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const booking = await createBooking({
+        property_id: p.id,
+        check_in: checkIn,
+        check_out: checkOut,
+        guests,
+        guest_message: note.trim() || undefined,
+      });
+      setConfirmed(booking);
+      refreshAvailability();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setFieldErrors(err.fields || {});
+        setBanner({ tone: 'error', title: "We couldn't reserve that", text: err.message });
+      } else {
+        setBanner({ tone: 'error', title: 'Something went wrong', text: 'Please try again in a moment.' });
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleSendMessage(e) {
+    e.preventDefault();
+    if (!isSignedIn) {
+      navigate('/login', { state: { from: `/property/${id}`, notice: 'Sign in to message this host.' } });
+      return;
+    }
+    if (!messageBody.trim()) return;
+    try {
+      await sendMessage({ property_id: p.id, subject: `Question about ${p.name}`, body: messageBody.trim() });
+      setMessageSent(true);
+      setMessageBody('');
+    } catch (err) {
+      setBanner({ tone: 'error', title: "Message didn't send", text: err.message });
+    }
+  }
+
+  if (loading) {
     return (
-      <div className="app" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div className="app" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
         <div className="mono">Loading…</div>
       </div>
     );
   }
 
-  // Build photo grid (5 cells)
-  const gridPhotos = [
-    p.photos[0],
-    EXTRA_PHOTOS[0],
-    EXTRA_PHOTOS[1],
-    EXTRA_PHOTOS[2],
-    EXTRA_PHOTOS[3],
-  ];
+  if (!p) {
+    return (
+      <div className="app" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
+        <div className="empty-state">
+          <h2>We couldn’t find that stay</h2>
+          <Link to="/" className="btn-primary">Back to search</Link>
+        </div>
+      </div>
+    );
+  }
+
+  const rating = Number(p.rating) || 0;
 
   return (
-    // detail-page class hides the BottomTabBar via CSS
     <div className="app detail-page" style={{ minHeight: '100vh' }}>
-
-      {/* Mini nav bar */}
-      <div
-        className="detail-nav"
-        style={{
-          borderBottom: '1px solid var(--c-hairline)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          background: '#fff',
-          position: 'sticky',
-          top: 0,
-          zIndex: 10,
-        }}
-      >
-        <button
-          className="btn-secondary"
-          style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}
-          onClick={() => navigate(-1)}
-        >
-          <Icon.ArrowLeft size={14} /> Back to search
+      {/* Mini nav */}
+      <div className="detail-nav">
+        <button onClick={() => navigate('/')} className="topnav-logo-btn" aria-label="Back to search">
+          <Logo />
         </button>
-        <button
-          style={{ background: 'none', border: 0, cursor: 'pointer', padding: 0 }}
-          onClick={() => navigate('/')}
-        >
-          <Logo size={22} />
-        </button>
-        <div style={{ display: 'flex', gap: 18 }}>
-          <button className="btn-secondary">Share</button>
-          <button className="btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Icon.Heart size={14} /> Save
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <button className="pill-outline" onClick={() => navigate(-1)}>
+            <Icon.ArrowLeft size={13} /> Back
           </button>
+          {isSignedIn ? (
+            <Link to="/trips" className="pill-outline">My trips</Link>
+          ) : (
+            <Link to="/login" className="pill-outline">Log in</Link>
+          )}
         </div>
       </div>
 
-      {/* Title + metadata */}
-      <div className="detail-title-area">
-        <h1
-          className="display detail-title"
-          style={{ margin: 0, lineHeight: 1, letterSpacing: '-0.03em', maxWidth: 800, color: 'var(--c-near-black)' }}
-        >
-          {p.name}
-        </h1>
-        <div style={{ marginTop: 14, display: 'flex', gap: 18, alignItems: 'center', color: 'var(--c-slate)', fontSize: 15, flexWrap: 'wrap' }}>
-          <span style={{ display: 'flex', gap: 6, alignItems: 'center', color: 'var(--c-near-black)' }}>
-            <Icon.Star size={13} />{p.rating} · {p.reviews} reviews
-          </span>
-          <span>·</span>
-          <span>Superhost</span>
-          <span>·</span>
-          <span>{p.place}</span>
-          <span style={{
-            marginLeft: 'auto',
-            display: 'flex', gap: 6, alignItems: 'center',
-            background: '#edfce9', color: '#003c33',
-            padding: '6px 12px', borderRadius: 999,
-            fontSize: 12, fontWeight: 600,
-            fontFamily: 'var(--f-body)',
-          }}>
-            <Icon.Shield size={14} /> Quality verified · Mar 23
-          </span>
-        </div>
-      </div>
-
-      {/* Desktop photo grid */}
-      <div className="detail-photo-grid">
-        <div style={{ gridRow: 'span 2', backgroundImage: `url(${gridPhotos[0]})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
-        {gridPhotos.slice(1, 3).map((src, i) => (
-          <div key={i} style={{ backgroundImage: `url(${src})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
-        ))}
-        <div style={{ backgroundImage: `url(${gridPhotos[3]})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
-        <div style={{ backgroundImage: `url(${gridPhotos[4]})`, backgroundSize: 'cover', backgroundPosition: 'center', position: 'relative' }}>
-          <button
-            className="btn-primary invert"
-            style={{ position: 'absolute', bottom: 14, right: 14, padding: '10px 16px', fontSize: 13 }}
-          >
-            <Icon.Camera size={14} /> View all photos
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile hero image + thumbnail strip */}
-      <div
-        className="detail-photo-hero"
-        style={{ backgroundImage: `url(${gridPhotos[0]})` }}
-        role="img"
-        aria-label={p.name}
-      />
-      <div className="detail-photo-strip">
-        {gridPhotos.map((src, i) => (
-          <div
-            key={i}
-            className="detail-photo-strip-thumb"
-            style={{ backgroundImage: `url(${src})` }}
-            role="img"
-            aria-label={`Photo ${i + 1}`}
-          />
-        ))}
-      </div>
-
-      {/* Body — two columns desktop, single column mobile */}
       <div className="detail-body">
-
-        {/* LEFT: info */}
-        <div>
-          {/* Host row */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--c-hairline)', paddingBottom: 24 }}>
-            <div>
-              <div style={{ fontSize: 22, fontWeight: 500 }}>Entire cabin hosted by Mara</div>
-              <div style={{ color: 'var(--c-slate)', marginTop: 4, fontSize: 14 }}>4 guests · 2 bedrooms · 2 beds · 1.5 baths</div>
-            </div>
-            <div style={{
-              width: 56, height: 56, borderRadius: '50%',
-              background: 'linear-gradient(135deg,#ffad9b,#ff7759)',
-              display: 'grid', placeItems: 'center',
-              color: '#fff', fontWeight: 600, fontSize: 18, flexShrink: 0,
-            }}>M</div>
-          </div>
-
-          {/* Quality strip */}
-          <div style={{
-            marginTop: 28,
-            padding: 24,
-            border: '1px solid #c9e7c5',
-            background: 'var(--c-pale-green)',
-            borderRadius: 22,
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 12 }}>
-              <div style={{
-                width: 44, height: 44, borderRadius: 12,
-                background: 'var(--c-deep-green)',
-                display: 'grid', placeItems: 'center',
-                color: '#fff', flexShrink: 0,
-              }}>
-                <Icon.Shield size={22} />
-              </div>
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 17 }}>Quality Check before every stay</div>
-                <div style={{ color: '#003c33', fontSize: 13 }}>
-                  You'll receive 24 photos of every room, taken after cleaning. Approve before you check in.
-                </div>
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
-              {['Bedroom', 'Bathroom', 'Kitchen', 'Living', 'Exterior'].map((t) => (
-                <div key={t} className="status live" style={{ fontSize: 11 }}>
-                  <Icon.Check size={10} />{t}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Amenities */}
-          <div style={{ marginTop: 32 }}>
-            <div style={{ fontSize: 22, fontWeight: 500, marginBottom: 18 }}>What this place offers</div>
-            <div className="amenities-grid" style={{ fontSize: 14 }}>
-              {AMENITIES.map((a) => {
-                const I = Icon[a.i];
-                return (
-                  <div key={a.l} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '10px 0', color: 'var(--c-ink)' }}>
-                    <I /> {a.l}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+        {/* Title */}
+        <h1 className="display detail-title">{p.name}</h1>
+        <div className="detail-subline">
+          {rating > 0 && (
+            <span><Icon.Star size={13} /> {rating.toFixed(2)} · {p.reviews || 0} reviews</span>
+          )}
+          <span className="dot-sep">·</span>
+          <span>{p.place}</span>
+          {p.property_type && (<><span className="dot-sep">·</span><span style={{ textTransform: 'capitalize' }}>{p.property_type}</span></>)}
+          {p.badge && <span className="status live" style={{ marginLeft: 8 }}><Icon.Shield size={10} /> {p.badge}</span>}
         </div>
 
-        {/* RIGHT: Booking card (inline on mobile, sticky on desktop) */}
-        <div>
-          <div className="booking-card">
-            {/* Price */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 16 }}>
-              <div>
-                <span style={{ fontSize: 26, fontWeight: 600 }}>${p.price}</span>{' '}
-                <span style={{ color: 'var(--c-slate)' }}>night</span>
-              </div>
-              <div style={{ fontSize: 13, color: 'var(--c-slate)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                <Icon.Star size={12} /> {p.rating} · {p.reviews}
+        {/* Photo grid */}
+        <div className="detail-gallery">
+          {photos.slice(0, 5).map((src, i) => (
+            <div key={i} className={`detail-gallery-cell cell-${i}`}>
+              <img src={src} alt={`${p.name} photo ${i + 1}`} onError={(e) => { e.currentTarget.src = PLACEHOLDER; }} loading={i === 0 ? 'eager' : 'lazy'} />
+            </div>
+          ))}
+        </div>
+
+        <div className="detail-columns">
+          {/* ── Left column ──────────────────────────────────────────── */}
+          <div>
+            <div className="detail-hostline">
+              <div className="detail-host-avatar">{p.host?.initial || p.host_initial || (p.host_name || '?').charAt(0)}</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  Hosted by {p.host?.name || p.host_name || 'your host'}
+                  {p.host?.superhost && <span className="status live"><Icon.Shield size={10} /> Superhost</span>}
+                </div>
+                <div style={{ color: 'var(--c-slate)', fontSize: 14 }}>
+                  {[p.guests && `${p.guests} guests`, p.bedrooms && `${p.bedrooms} bedrooms`, p.beds && `${p.beds} beds`, p.baths && `${p.baths} baths`]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
               </div>
             </div>
 
-            {/* Date + guests input grid */}
-            <div style={{ border: '1px solid var(--c-hairline)', borderRadius: 12, overflow: 'hidden', marginBottom: 12 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
-                <div style={{ padding: 12, borderRight: '1px solid var(--c-hairline)' }}>
-                  <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.6 }}>CHECK-IN</div>
-                  <div style={{ fontSize: 13 }}>Mar {range.in}, 2026</div>
-                </div>
-                <div style={{ padding: 12 }}>
-                  <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.6 }}>CHECKOUT</div>
-                  <div style={{ fontSize: 13 }}>Mar {range.out}, 2026</div>
-                </div>
-              </div>
-              <div style={{ padding: 12, borderTop: '1px solid var(--c-hairline)' }}>
-                <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.6 }}>GUESTS</div>
-                <div style={{ fontSize: 13 }}>2 guests</div>
-              </div>
-            </div>
-
-            {/* Mini calendar */}
-            <div style={{ marginBottom: 14, padding: 12, border: '1px solid var(--c-hairline)', borderRadius: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
-                <button style={{ background: 'transparent', border: 0, cursor: 'pointer', padding: 4 }}>
-                  <Icon.ChevronLeft />
-                </button>
-                {month}
-                <button style={{ background: 'transparent', border: 0, cursor: 'pointer', padding: 4 }}>
-                  <Icon.ChevronRight />
-                </button>
-              </div>
-              {/* Day headers */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 2, fontSize: 11, color: 'var(--c-slate)', marginBottom: 4 }}>
-                {['S','M','T','W','T','F','S'].map((d, i) => (
-                  <div key={i} style={{ textAlign: 'center', padding: 4 }}>{d}</div>
-                ))}
-              </div>
-              {/* Day cells */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 2, fontSize: 12 }}>
-                {days.map((d, i) => {
-                  if (!d) return <div key={i} />;
-                  const isStart = d === range.in;
-                  const isEnd = d === range.out;
-                  const inRange = d > range.in && d < range.out;
-                  const isBooked = BOOKED_DAYS.includes(d);
-                  return (
-                    <div
-                      key={i}
-                      onClick={() => {
-                        if (isBooked) return;
-                        if (!range.in || (range.in && range.out)) {
-                          setRange({ in: d, out: null });
-                        } else if (d > range.in) {
-                          setRange((r) => ({ ...r, out: d }));
-                        } else {
-                          setRange({ in: d, out: null });
-                        }
-                      }}
-                      style={{
-                        aspectRatio: '1/1',
-                        display: 'grid',
-                        placeItems: 'center',
-                        borderRadius: 999,
-                        background: isStart || isEnd
-                          ? 'var(--c-near-black)'
-                          : inRange
-                          ? 'rgba(255,119,89,.15)'
-                          : 'transparent',
-                        color: isStart || isEnd
-                          ? '#fff'
-                          : isBooked
-                          ? 'var(--c-muted)'
-                          : 'var(--c-near-black)',
-                        textDecoration: isBooked ? 'line-through' : 'none',
-                        fontWeight: isStart || isEnd ? 600 : 400,
-                        cursor: isBooked ? 'not-allowed' : 'pointer',
-                      }}
-                    >
-                      {d}
+            {p.host && (
+              <div className="host-card">
+                <div className="host-card-stats">
+                  {p.host.rating != null && (
+                    <div>
+                      <strong><Icon.Star size={13} /> {p.host.rating.toFixed(2)}</strong>
+                      <span>host rating</span>
                     </div>
-                  );
-                })}
+                  )}
+                  <div>
+                    <strong>{p.host.review_count}</strong>
+                    <span>review{p.host.review_count === 1 ? '' : 's'}</span>
+                  </div>
+                  <div>
+                    <strong>{p.host.listings}</strong>
+                    <span>listing{p.host.listings === 1 ? '' : 's'}</span>
+                  </div>
+                  {p.host.hosting_since && (
+                    <div>
+                      <strong>{new Date(p.host.hosting_since).getFullYear()}</strong>
+                      <span>hosting since</span>
+                    </div>
+                  )}
+                </div>
+                {p.host.bio && <p className="host-card-bio">{p.host.bio}</p>}
+                {p.host.location && (
+                  <div className="host-card-place"><Icon.Map size={13} /> {p.host.location}</div>
+                )}
               </div>
-            </div>
+            )}
 
-            {/* Reserve CTA — redirects to login */}
-            <button
-              className="btn-primary"
-              style={{ width: '100%', justifyContent: 'center', padding: '14px' }}
-              onClick={() => navigate('/login')}
-            >
-              Reserve
-            </button>
-            <div style={{ textAlign: 'center', fontSize: 12, color: 'var(--c-slate)', marginTop: 8 }}>
-              You won't be charged yet · Quality Check required
-            </div>
+            {p.description && <p className="detail-description">{p.description}</p>}
 
-            {/* Price breakdown */}
-            <div style={{ marginTop: 16, display: 'grid', gap: 8, fontSize: 14 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>${p.price} × {nights} nights</span>
-                <span>${p.price * nights}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Cleaning</span><span>${cleaning}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Quality Check fee</span>
-                <span style={{ color: 'var(--c-deep-green)', fontWeight: 600 }}>Free</span>
-              </div>
-              <hr className="hr" style={{ margin: '6px 0' }} />
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600 }}>
-                <span>Total</span><span>${total}</span>
-              </div>
-            </div>
+            {/* Amenities from the jsonb column */}
+            {p.amenities?.length > 0 && (
+              <section className="detail-section">
+                <h2>What this place offers</h2>
+                <div className="amenity-grid">
+                  {p.amenities.map((a, i) => {
+                    const I = Icon[amenityIcons[a.icon] || a.icon] || Icon.Sparkle;
+                    return (
+                      <div key={i} className="amenity-item">
+                        <I size={18} /> <span>{a.label}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* Catalog amenities from the join table */}
+            {p.catalog_amenities?.length > 0 && (
+              <section className="detail-section">
+                <h2>Verified amenities</h2>
+                <div className="amenity-grid">
+                  {p.catalog_amenities.map((a) => (
+                    <div key={a.id} className="amenity-item">
+                      <Icon.Check size={16} /> <span>{a.name}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Quality Check rooms */}
+            {p.quality_rooms?.length > 0 && (
+              <section className="detail-section">
+                <h2>Quality Check covers</h2>
+                <div className="chip-row">
+                  {p.quality_rooms.map((room) => (
+                    <span key={room} className="filter-chip static"><Icon.Camera size={13} /> {room}</span>
+                  ))}
+                </div>
+                <p style={{ color: 'var(--c-slate)', fontSize: 14, marginTop: 12 }}>
+                  Your host photographs each of these rooms four hours before check-in.{' '}
+                  <Link to="/quality-checks" className="auth-link">How it works</Link>
+                </p>
+              </section>
+            )}
+
+            {/* Reviews */}
+            <ReviewSection
+              property={p}
+              initialSummary={p.review_summary}
+              initialReviews={p.guest_reviews}
+              hostName={p.host?.name || p.host_name}
+            />
+
+            {/* Message the host */}
+            <section className="detail-section">
+              <h2>Questions before you book?</h2>
+              {messageSent ? (
+                <Banner tone="success" title="Message sent">
+                  {p.host_name || 'Your host'} usually replies within a couple of hours. You&apos;ll get the reply by email.
+                </Banner>
+              ) : messageOpen ? (
+                <form onSubmit={handleSendMessage}>
+                  <textarea
+                    className="detail-textarea"
+                    rows={4}
+                    value={messageBody}
+                    onChange={(e) => setMessageBody(e.target.value)}
+                    placeholder={`Hi ${p.host_name?.split(' ')[0] || 'there'} — is late check-in possible?`}
+                  />
+                  <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
+                    <button type="submit" className="btn-primary" disabled={!messageBody.trim()}>Send message</button>
+                    <button type="button" className="btn-secondary" onClick={() => setMessageOpen(false)}>Cancel</button>
+                  </div>
+                </form>
+              ) : (
+                <button className="pill-outline" onClick={() => setMessageOpen(true)}>Message the host</button>
+              )}
+            </section>
           </div>
-        </div>
-      </div>
 
-      {/* Fixed mobile bottom booking bar */}
-      <div className="booking-bar-mobile">
-        <div className="booking-bar-mobile-price">
-          <div className="from-label">From</div>
-          <div className="price-line">
-            ${p.price} <span className="night-label">/ night</span>
-          </div>
+          {/* ── Booking panel ────────────────────────────────────────── */}
+          <aside>
+            <div className="booking-card">
+              {confirmed ? (
+                <>
+                  <Banner tone="success" title="Request sent">
+                    Your booking is with {p.host_name?.split(' ')[0] || 'the host'} for confirmation.
+                  </Banner>
+                  <dl className="booking-summary">
+                    <div><dt>Dates</dt><dd>{prettyDate(confirmed.check_in)} → {prettyDate(confirmed.check_out)}</dd></div>
+                    <div><dt>Guests</dt><dd>{confirmed.guests}</dd></div>
+                    <div><dt>Status</dt><dd style={{ textTransform: 'capitalize' }}>{confirmed.status}</dd></div>
+                    <div className="booking-total"><dt>Total</dt><dd>{format(confirmed.total_amount, confirmed.currency)}</dd></div>
+                  </dl>
+                  <Link to="/trips" className="btn-primary booking-submit">View in My trips</Link>
+                  <button className="btn-secondary" style={{ marginTop: 12 }} onClick={() => setConfirmed(null)}>
+                    Book another range
+                  </button>
+                </>
+              ) : (
+                <form onSubmit={handleReserve}>
+                  <div className="booking-price">
+                    <span className="booking-price-amount">{format(nightly, p.currency)}</span>
+                    <span className="booking-price-unit">night</span>
+                  </div>
+
+                  {banner && <Banner tone={banner.tone} title={banner.title} onDismiss={() => setBanner(null)}>{banner.text}</Banner>}
+
+                  {unavailable && !banner && (
+                    <Banner tone="warning" title="Not available">
+                      Someone else has these dates. Try shifting by a few days.
+                    </Banner>
+                  )}
+
+                  <div className="booking-dates">
+                    <label>
+                      <span>Check in</span>
+                      <input
+                        type="date"
+                        min={today()}
+                        value={checkIn}
+                        aria-invalid={Boolean(fieldErrors.check_in)}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setCheckIn(v);
+                          if (checkOut && checkOut <= v) setCheckOut(addDays(v, 1));
+                          setFieldErrors((f) => ({ ...f, check_in: undefined }));
+                        }}
+                      />
+                    </label>
+                    <label>
+                      <span>Check out</span>
+                      <input
+                        type="date"
+                        min={checkIn ? addDays(checkIn, 1) : addDays(today(), 1)}
+                        value={checkOut}
+                        aria-invalid={Boolean(fieldErrors.check_out)}
+                        onChange={(e) => { setCheckOut(e.target.value); setFieldErrors((f) => ({ ...f, check_out: undefined })); }}
+                      />
+                    </label>
+                  </div>
+                  {(fieldErrors.check_in || fieldErrors.check_out) && (
+                    <div className="filter-error" role="alert">{fieldErrors.check_in || fieldErrors.check_out}</div>
+                  )}
+
+                  <label className="booking-guests">
+                    <span>Guests</span>
+                    <div className="counter">
+                      <button type="button" className="counter-btn" onClick={() => setGuests((g) => Math.max(1, g - 1))} aria-label="Fewer guests">−</button>
+                      <span className="counter-val">{guests}</span>
+                      <button
+                        type="button"
+                        className="counter-btn"
+                        onClick={() => setGuests((g) => (capacity ? Math.min(capacity, g + 1) : g + 1))}
+                        aria-label="More guests"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </label>
+                  {capacity && <div className="booking-hint">This stay sleeps up to {capacity}.</div>}
+                  {fieldErrors.guests && <div className="filter-error" role="alert">{fieldErrors.guests}</div>}
+
+                  <label className="booking-note">
+                    <span>Note to the host (optional)</span>
+                    <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Arriving late, travelling with a dog…" />
+                  </label>
+
+                  {nights > 0 && (
+                    <dl className="booking-summary">
+                      <div>
+                        <dt>{format(nightly, p.currency)} × {nights} night{nights === 1 ? '' : 's'}</dt>
+                        <dd>{format(subtotal, p.currency)}</dd>
+                      </div>
+                      {cleaning > 0 && (
+                        <div><dt>Cleaning fee</dt><dd>{format(cleaning, p.currency)}</dd></div>
+                      )}
+                      <div className="booking-total"><dt>Total</dt><dd>{format(total, p.currency)}</dd></div>
+                    </dl>
+                  )}
+
+                  <button type="submit" className="btn-primary coral booking-submit" disabled={submitting || unavailable}>
+                    {submitting ? 'Reserving…' : isSignedIn ? 'Reserve' : 'Sign in to reserve'}
+                  </button>
+
+                  <p className="booking-fineprint">
+                    You won&apos;t be charged yet — the host confirms first.
+                    {p.cancellation_policy && ` ${p.cancellation_policy.charAt(0).toUpperCase() + p.cancellation_policy.slice(1)} cancellation.`}
+                  </p>
+
+                  {availability?.booked_ranges?.length > 0 && (
+                    <div className="booking-blocked">
+                      <div className="mono" style={{ marginBottom: 6 }}>Already booked</div>
+                      {availability.booked_ranges.slice(0, 4).map((r, i) => (
+                        <div key={i}>{prettyDate(r.check_in)} → {prettyDate(r.check_out)}</div>
+                      ))}
+                    </div>
+                  )}
+                </form>
+              )}
+            </div>
+
+            {isSignedIn && user?.role === 'host' && (
+              <p className="booking-hint" style={{ marginTop: 12, textAlign: 'center' }}>
+                Signed in as a host — you can&apos;t book your own listings.
+              </p>
+            )}
+          </aside>
         </div>
-        <button
-          className="btn-primary coral"
-          style={{ padding: '14px 24px', flexShrink: 0 }}
-          onClick={() => navigate('/login')}
-        >
-          Reserve →
-        </button>
       </div>
     </div>
   );

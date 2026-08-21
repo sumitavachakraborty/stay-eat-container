@@ -1,14 +1,26 @@
-import { StrictMode } from 'react';
+import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import './styles/tokens.css';
 import './styles/responsive.css';
+import './styles/app.css';
+import { ConfigProvider } from './lib/ConfigContext.jsx';
+import { AuthProvider } from './lib/AuthContext.jsx';
+import { RegionProvider } from './lib/RegionContext.jsx';
 import App from './App.jsx';
 
+// ConfigProvider is outermost: RegionProvider reads its currency list, and
+// every page reads labels and options from it.
 createRoot(document.getElementById('root')).render(
-  <StrictMode>
+  <React.StrictMode>
     <BrowserRouter>
-      <App />
+      <ConfigProvider>
+        <AuthProvider>
+          <RegionProvider>
+            <App />
+          </RegionProvider>
+        </AuthProvider>
+      </ConfigProvider>
     </BrowserRouter>
-  </StrictMode>
+  </React.StrictMode>
 );

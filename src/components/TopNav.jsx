@@ -1,265 +1,196 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Logo from './Logo.jsx';
 import Icon from './Icon.jsx';
+import { useAuth } from '../lib/AuthContext.jsx';
+import { useRegion } from '../lib/RegionContext.jsx';
+import { useConfigValue } from '../lib/ConfigContext.jsx';
+
+// Closes a popover when you click outside it or press Escape.
+function useDismissable(open, onClose) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    function onPointer(e) {
+      if (ref.current && !ref.current.contains(e.target)) onClose();
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') onClose();
+    }
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open, onClose]);
+  return ref;
+}
 
 export default function TopNav() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const { user, isSignedIn, logout } = useAuth();
+  const { currency, setCurrency, language, setLanguage, currencies, languages } = useRegion();
+  const navLinks = useConfigValue('traveller_nav', []);
+
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [regionOpen, setRegionOpen] = useState(false);
+
+  const userMenuRef = useDismissable(userMenuOpen, () => setUserMenuOpen(false));
+  const regionRef = useDismissable(regionOpen, () => setRegionOpen(false));
+
+  const isActive = (to) => (to === '/' ? location.pathname === '/' : location.pathname.startsWith(to));
+
+  function go(to) {
+    setUserMenuOpen(false);
+    navigate(to);
+  }
 
   function handleHostToggle() {
     window.location.href = import.meta.env.VITE_HOST_APP_URL || 'http://localhost:3002';
   }
 
+  const initial = (user?.name || user?.email || '?').trim().charAt(0).toUpperCase();
+
   return (
-    <header
-      className="topnav"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        borderBottom: '1px solid var(--c-hairline)',
-        background: '#fff',
-        position: 'relative',
-        zIndex: 5,
-      }}
-    >
+    <header className="topnav">
       {/* Logo */}
-      <button
-        onClick={() => navigate('/')}
-        style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }}
-        aria-label="Go to home"
-      >
+      <button onClick={() => navigate('/')} className="topnav-logo-btn" aria-label="Go to home">
         <Logo />
       </button>
 
-      {/* Center nav links — hidden on mobile via CSS class */}
-      <nav className="topnav-center-links" style={{ gap: 28, alignItems: 'center' }}>
-        <button
-          onClick={() => navigate('/')}
-          style={{
-            background: 'none',
-            border: 0,
-            padding: '0 0 4px',
-            cursor: 'pointer',
-            fontWeight: 600,
-            fontSize: 14,
-            color: 'var(--c-near-black)',
-            borderBottom: location.pathname === '/' ? '2px solid var(--c-near-black)' : '2px solid transparent',
-            fontFamily: 'var(--f-body)',
-          }}
-        >
-          Stays
-        </button>
-        <button
-          style={{
-            background: 'none',
-            border: 0,
-            padding: '0 0 4px',
-            cursor: 'pointer',
-            fontWeight: 400,
-            fontSize: 14,
-            color: 'var(--c-slate)',
-            borderBottom: '2px solid transparent',
-            fontFamily: 'var(--f-body)',
-          }}
-        >
-          Experiences
-        </button>
-        <button
-          style={{
-            background: 'none',
-            border: 0,
-            padding: '0 0 4px',
-            cursor: 'pointer',
-            fontWeight: 400,
-            fontSize: 14,
-            color: 'var(--c-slate)',
-            borderBottom: '2px solid transparent',
-            fontFamily: 'var(--f-body)',
-          }}
-        >
-          Quality checks
-        </button>
+      {/* Center nav links */}
+      <nav className="topnav-center-links" aria-label="Primary">
+        {navLinks.map((link) => (
+          <button
+            key={link.to}
+            onClick={() => navigate(link.to)}
+            className={`topnav-link${isActive(link.to) ? ' active' : ''}`}
+            aria-current={isActive(link.to) ? 'page' : undefined}
+          >
+            {link.label}
+          </button>
+        ))}
       </nav>
 
-      {/* Right side */}
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-        {/* Host / Traveller segmented toggle — always visible */}
-        <div
-          style={{
-            display: 'flex',
-            background: '#f4f4f6',
-            borderRadius: 999,
-            padding: 3,
-            gap: 2,
-          }}
-          role="group"
-          aria-label="Switch between Traveller and Host view"
-        >
-          <button
-            style={{
-              background: 'var(--c-near-black)',
-              color: '#fff',
-              border: 0,
-              borderRadius: 999,
-              padding: '6px 16px',
-              fontSize: 13,
-              fontWeight: 600,
-              fontFamily: 'var(--f-body)',
-              cursor: 'default',
-              transition: 'background .2s',
-              minHeight: 44,
-            }}
-            aria-pressed="true"
-          >
-            Traveller
-          </button>
-          <button
-            onClick={handleHostToggle}
-            style={{
-              background: 'transparent',
-              color: 'var(--c-slate)',
-              border: 0,
-              borderRadius: 999,
-              padding: '6px 16px',
-              fontSize: 13,
-              fontWeight: 500,
-              fontFamily: 'var(--f-body)',
-              cursor: 'pointer',
-              transition: 'background .2s, color .2s',
-              minHeight: 44,
-            }}
-            aria-pressed="false"
-            onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--c-near-black)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--c-slate)'; }}
-          >
-            Host
-          </button>
+      {/* Right cluster */}
+      <div className="topnav-right">
+        {/* Traveller / Host segmented toggle */}
+        <div className="mode-toggle" role="group" aria-label="Switch between Traveller and Host view">
+          <button className="mode-toggle-btn active" aria-pressed="true">Traveller</button>
+          <button className="mode-toggle-btn" onClick={handleHostToggle} aria-pressed="false">Host</button>
         </div>
 
-        {/* Globe — hidden on mobile via inline flex-shrink and CSS */}
-        <button
-          className="topnav-center-links"
-          style={{ background: 'transparent', border: 0, padding: 6, cursor: 'pointer', color: 'var(--c-slate)' }}
-          aria-label="Language"
-        >
-          <Icon.Globe />
-        </button>
-
-        {/* User menu pill — desktop only */}
-        <div
-          className="topnav-center-links"
-          style={{
-            alignItems: 'center',
-            gap: 10,
-            padding: '6px 8px 6px 14px',
-            border: '1px solid var(--c-hairline)',
-            borderRadius: 999,
-            cursor: 'pointer',
-          }}
-          onClick={() => navigate('/login')}
-          title="Log in"
-        >
-          <Icon.Menu />
-          <div
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: '50%',
-              background: 'linear-gradient(135deg,#ffad9b,#ff7759)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#fff',
-              fontWeight: 600,
-              fontSize: 12,
-            }}
+        {/* Region / currency menu */}
+        <div ref={regionRef} className="topnav-popover-anchor topnav-desktop-only">
+          <button
+            className="topnav-icon-btn"
+            onClick={() => { setRegionOpen((v) => !v); setUserMenuOpen(false); }}
+            aria-label="Language and currency"
+            aria-expanded={regionOpen}
+            title={language && currency ? `${language.label} · ${currency.code}` : 'Language and currency'}
           >
-            <Icon.User size={15} />
-          </div>
+            <Icon.Globe />
+            {currency && <span className="topnav-currency-code">{currency.code}</span>}
+          </button>
+
+          {regionOpen && (
+            <div className="popover" role="dialog" aria-label="Language and currency">
+              <div className="popover-section">
+                <div className="mono popover-heading">Currency</div>
+                <div className="popover-grid">
+                  {currencies.map((c) => (
+                    <button
+                      key={c.code}
+                      onClick={() => setCurrency(c)}
+                      className={`popover-choice${c.code === currency?.code ? ' active' : ''}`}
+                    >
+                      <span style={{ fontWeight: 600 }}>{c.symbol} {c.code}</span>
+                      <span className="popover-choice-sub">{c.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="popover-section">
+                <div className="mono popover-heading">Language</div>
+                <div className="popover-grid">
+                  {languages.map((l) => (
+                    <button
+                      key={l.code}
+                      onClick={() => setLanguage(l)}
+                      className={`popover-choice${l.code === language?.code ? ' active' : ''}`}
+                    >
+                      <span style={{ fontWeight: 600 }}>{l.label}</span>
+                      <span className="popover-choice-sub">{l.region}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <p className="popover-note">
+                Prices across the site are shown in {currency?.code}.
+              </p>
+            </div>
+          )}
         </div>
 
-        {/* Hamburger — mobile only */}
-        <button
-          className="topnav-hamburger"
-          onClick={() => setMenuOpen((v) => !v)}
-          style={{
-            background: 'transparent',
-            border: '1px solid var(--c-hairline)',
-            borderRadius: 999,
-            padding: '8px 10px',
-            cursor: 'pointer',
-            color: 'var(--c-near-black)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            minHeight: 44,
-          }}
-          aria-label="Menu"
-        >
-          <Icon.Menu size={18} />
-          <div
-            style={{
-              width: 26,
-              height: 26,
-              borderRadius: '50%',
-              background: 'linear-gradient(135deg,#ffad9b,#ff7759)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+        {/* Single account menu — one avatar, on every breakpoint */}
+        <div ref={userMenuRef} className="topnav-popover-anchor">
+          <button
+            className="topnav-account-btn"
+            onClick={() => { setUserMenuOpen((v) => !v); setRegionOpen(false); }}
+            aria-expanded={userMenuOpen}
+            aria-haspopup="menu"
+            aria-label={isSignedIn ? `Account menu for ${user.name}` : 'Sign in or create an account'}
           >
-            <Icon.User size={13} style={{ color: '#fff' }} />
-          </div>
-        </button>
+            <Icon.Menu />
+            <span className={`topnav-avatar${isSignedIn ? ' signed-in' : ''}`}>
+              {isSignedIn ? initial : <Icon.User size={15} />}
+            </span>
+          </button>
+
+          {userMenuOpen && (
+            <div className="popover popover-menu" role="menu">
+              {isSignedIn ? (
+                <>
+                  <div className="popover-identity">
+                    <div className="popover-identity-name">{user.name}</div>
+                    <div className="popover-identity-email">{user.email}</div>
+                    <span className="status live" style={{ marginTop: 8 }}>{user.role}</span>
+                  </div>
+                  <button role="menuitem" className="popover-item" onClick={() => go('/trips')}>My trips</button>
+                  <button role="menuitem" className="popover-item" onClick={() => go('/')}>Browse stays</button>
+                  <button role="menuitem" className="popover-item" onClick={() => go('/quality-checks')}>Quality checks</button>
+                  <div className="popover-rule" />
+                  {user.role === 'host' && (
+                    <button role="menuitem" className="popover-item" onClick={handleHostToggle}>
+                      Switch to hosting
+                    </button>
+                  )}
+                  <button
+                    role="menuitem"
+                    className="popover-item danger"
+                    onClick={() => { logout(); setUserMenuOpen(false); navigate('/'); }}
+                  >
+                    Log out
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button role="menuitem" className="popover-item strong" onClick={() => go('/signup')}>Sign up</button>
+                  <button role="menuitem" className="popover-item" onClick={() => go('/login')}>Log in</button>
+                  <div className="popover-rule" />
+                  <button role="menuitem" className="popover-item" onClick={() => go('/experiences')}>Experiences</button>
+                  <button role="menuitem" className="popover-item" onClick={() => go('/quality-checks')}>Quality checks</button>
+                  <button role="menuitem" className="popover-item" onClick={handleHostToggle}>Host your home</button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </div>
-
-      {/* Mobile dropdown menu */}
-      {menuOpen && (
-        <div
-          style={{
-            position: 'absolute',
-            top: '100%',
-            right: 0,
-            left: 0,
-            background: '#fff',
-            borderBottom: '1px solid var(--c-hairline)',
-            padding: '12px 20px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 4,
-            zIndex: 20,
-            boxShadow: '0 8px 24px rgba(0,0,0,.08)',
-          }}
-        >
-          <button
-            onClick={() => { navigate('/'); setMenuOpen(false); }}
-            style={{ background: 'none', border: 0, textAlign: 'left', padding: '10px 0', fontSize: 15, fontFamily: 'var(--f-body)', fontWeight: location.pathname === '/' ? 600 : 400, cursor: 'pointer' }}
-          >
-            Stays
-          </button>
-          <button
-            onClick={() => setMenuOpen(false)}
-            style={{ background: 'none', border: 0, textAlign: 'left', padding: '10px 0', fontSize: 15, fontFamily: 'var(--f-body)', color: 'var(--c-slate)', cursor: 'pointer' }}
-          >
-            Experiences
-          </button>
-          <button
-            onClick={() => setMenuOpen(false)}
-            style={{ background: 'none', border: 0, textAlign: 'left', padding: '10px 0', fontSize: 15, fontFamily: 'var(--f-body)', color: 'var(--c-slate)', cursor: 'pointer' }}
-          >
-            Quality checks
-          </button>
-          <button
-            onClick={() => { navigate('/login'); setMenuOpen(false); }}
-            style={{ background: 'none', border: 0, textAlign: 'left', padding: '10px 0', fontSize: 15, fontFamily: 'var(--f-body)', color: 'var(--c-slate)', cursor: 'pointer' }}
-          >
-            Log in / Sign up
-          </button>
-        </div>
-      )}
     </header>
   );
 }
