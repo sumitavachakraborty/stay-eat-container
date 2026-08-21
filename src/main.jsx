@@ -2,8 +2,10 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import './styles/tokens.css';
-import './styles/responsive.css';
 import './styles/app.css';
+// Last on purpose: media queries add no specificity, so the mobile layer
+// only wins if it is loaded after the component layer it overrides.
+import './styles/responsive.css';
 import { ConfigProvider } from './lib/ConfigContext.jsx';
 import { AuthProvider } from './lib/AuthContext.jsx';
 import { RegionProvider } from './lib/RegionContext.jsx';
