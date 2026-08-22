@@ -47,6 +47,10 @@
   .topnav-center-links { display: none; }
   .topnav-desktop-only { display: none; }
 
+  /* Phones get the mark alone -- the wordmark was the widest thing in
+     the header and the mark carries the brand on its own. */
+  .logo-wordmark { display: none; }
+
   .bottom-tab-bar { display: flex; }
 }
 
@@ -83,9 +87,8 @@
   .topnav-currency-code { display: none; }
   .topnav-icon-btn { padding: 6px; }
   .topnav-account-btn { padding: 4px 6px 4px 4px; gap: 6px; }
-  /* Logo 82px + Stay/Host toggle 154px + account 64px did not fit the
-     277px of usable width on a 320px screen. Both get compact here. */
-  .topnav-logo-text { font-size: 17px; }
+  /* Stay/Host toggle 154px + account 64px still needed trimming to fit
+     the 277px of usable width on a 320px screen. */
   .mode-toggle { padding: 2px; }
   .mode-toggle-btn { padding: 7px 10px; font-size: 12px; }
 }

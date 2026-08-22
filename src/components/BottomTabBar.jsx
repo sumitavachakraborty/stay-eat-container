@@ -27,8 +27,10 @@ export default function BottomTabBar() {
 
       {/* Center logo button */}
       <button className="tab-btn-logo" onClick={() => navigate('/')} aria-label="stay and eat home">
-        <svg width="22" height="22" viewBox="0 0 32 32" fill="none">
-          <path d="M16 4 4 14v15h9v-9h6v9h9V14z" stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
+        <svg width="22" height="22" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <path d="M5.5 16.2 16 5.6l10.5 10.6" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M3 16.2h26" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M8.8 16.2a7.2 7.2 0 0 0 14.4 0" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" opacity=".75" />
         </svg>
       </button>
 
