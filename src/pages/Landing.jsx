@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import AnnouncementBar from '../components/AnnouncementBar.jsx';
 import TopNav from '../components/TopNav.jsx';
@@ -6,7 +6,6 @@ import SearchBar from '../components/SearchBar.jsx';
 import CategoryStrip from '../components/CategoryStrip.jsx';
 import FiltersPanel, { EMPTY_FILTERS } from '../components/FiltersPanel.jsx';
 import PropertyCard from '../components/PropertyCard.jsx';
-import BottomTabBar from '../components/BottomTabBar.jsx';
 import Banner from '../components/Banner.jsx';
 import Icon from '../components/Icon.jsx';
 import { getProperties, getCategories } from '../lib/api.js';
@@ -48,7 +47,8 @@ export default function Landing() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [showTotal, setShowTotal] = useState(true);
+  const [pinned, setPinned] = useState(false);
+  const sentinelRef = useRef(null);
 
   // Writes the query back into the URL, dropping empties so links stay clean.
   const commit = useCallback(
@@ -72,6 +72,34 @@ export default function Landing() {
     getCategories()
       .then(setCategories)
       .catch(() => setCategories([]));
+  }, []);
+
+  // The search dock shrinks once it reaches the top of the viewport.
+  //
+  // A plain scroll listener rather than IntersectionObserver: IO reports
+  // against the top-level viewport, which makes it unreliable for an element
+  // inside a nested browsing context, and it silently never fired in testing.
+  // The listener is passive and only calls setState when the boolean actually
+  // flips, so this is one render per transition, not one per frame.
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el) return undefined;
+
+    let threshold = el.offsetTop;
+    const measure = () => { threshold = el.offsetTop; };
+
+    const onScroll = () => {
+      const next = window.scrollY > threshold;
+      setPinned((prev) => (prev === next ? prev : next));
+    };
+
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', measure);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', measure);
+    };
   }, []);
 
   useEffect(() => {
@@ -150,22 +178,28 @@ export default function Landing() {
       <AnnouncementBar />
       <TopNav />
 
-      <div className="searchbar-section">
-        <SearchBar
-          value={query}
-          onSearch={(next) => commit(next)}
+      <div ref={sentinelRef} aria-hidden="true" className="search-dock-sentinel" />
+
+      {/* Search and filters travel together and pin to the top of the
+          viewport. Sticky rather than fixed, so the page reserves the space
+          and nothing jumps when it engages. */}
+      <div className={`search-dock${pinned ? ' pinned' : ''}`}>
+        <div className="searchbar-section">
+          <SearchBar
+            value={query}
+            onSearch={(next) => commit(next)}
+            compact={pinned}
+          />
+        </div>
+
+        <CategoryStrip
+          categories={categories}
+          activeCategory={query.category || ''}
+          onCategoryChange={(category) => commit({ category })}
+          onOpenFilters={() => setFiltersOpen(true)}
+          activeFilterCount={activeFilterCount}
         />
       </div>
-
-      <CategoryStrip
-        categories={categories}
-        activeCategory={query.category || ''}
-        onCategoryChange={(category) => commit({ category })}
-        onOpenFilters={() => setFiltersOpen(true)}
-        activeFilterCount={activeFilterCount}
-        showTotal={showTotal}
-        onToggleTotal={() => setShowTotal((v) => !v)}
-      />
 
       <div className="property-grid-section">
         {(loadError || configError) && (
@@ -226,8 +260,6 @@ export default function Landing() {
                 key={p.id}
                 p={p}
                 idx={i}
-                nights={query.check_in && query.check_out ? undefined : null}
-                showTotal={showTotal}
                 searchQuery={{ check_in: query.check_in, check_out: query.check_out, guests: query.guests }}
               />
             ))}
@@ -246,7 +278,6 @@ export default function Landing() {
         }}
       />
 
-      <BottomTabBar />
     </div>
   );
 }

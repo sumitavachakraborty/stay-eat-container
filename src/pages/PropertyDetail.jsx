@@ -4,6 +4,8 @@ import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
 import Banner from '../components/Banner.jsx';
 import ReviewSection from '../components/ReviewSection.jsx';
+import Gallery from '../components/Gallery.jsx';
+import DateRangeField from '../components/DateRangeField.jsx';
 import { getProperty, getPropertyAvailability, createBooking, sendMessage, ApiError } from '../lib/api.js';
 import { useAuth } from '../lib/AuthContext.jsx';
 import { useRegion } from '../lib/RegionContext.jsx';
@@ -13,11 +15,15 @@ const PLACEHOLDER =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="700"><rect width="900" height="700" fill="%23eeece7"/></svg>');
 
-const today = () => new Date().toISOString().slice(0, 10);
+const pad = (n) => String(n).padStart(2, '0');
+const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+// Local parts, never toISOString(): that converts to UTC first, so a morning
+// selection east of Greenwich lands on the previous day.
+const today = () => keyOf(new Date());
 const addDays = (iso, n) => {
   const d = new Date(`${iso}T00:00:00`);
   d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
+  return keyOf(d);
 };
 const nightsBetween = (a, b) => {
   if (!a || !b) return 0;
@@ -213,14 +219,7 @@ export default function PropertyDetail() {
           {p.badge && <span className="status live" style={{ marginLeft: 8 }}><Icon.Shield size={10} /> {p.badge}</span>}
         </div>
 
-        {/* Photo grid */}
-        <div className="detail-gallery">
-          {photos.slice(0, 5).map((src, i) => (
-            <div key={i} className={`detail-gallery-cell cell-${i}`}>
-              <img src={src} alt={`${p.name} photo ${i + 1}`} onError={(e) => { e.currentTarget.src = PLACEHOLDER; }} loading={i === 0 ? 'eager' : 'lazy'} />
-            </div>
-          ))}
-        </div>
+        <Gallery photos={photos} name={p.name} placeholder={PLACEHOLDER} />
 
         <div className="detail-columns">
           {/* ── Left column ──────────────────────────────────────────── */}
@@ -389,33 +388,16 @@ export default function PropertyDetail() {
                     </Banner>
                   )}
 
-                  <div className="booking-dates">
-                    <label>
-                      <span>Check in</span>
-                      <input
-                        type="date"
-                        min={today()}
-                        value={checkIn}
-                        aria-invalid={Boolean(fieldErrors.check_in)}
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          setCheckIn(v);
-                          if (checkOut && checkOut <= v) setCheckOut(addDays(v, 1));
-                          setFieldErrors((f) => ({ ...f, check_in: undefined }));
-                        }}
-                      />
-                    </label>
-                    <label>
-                      <span>Check out</span>
-                      <input
-                        type="date"
-                        min={checkIn ? addDays(checkIn, 1) : addDays(today(), 1)}
-                        value={checkOut}
-                        aria-invalid={Boolean(fieldErrors.check_out)}
-                        onChange={(e) => { setCheckOut(e.target.value); setFieldErrors((f) => ({ ...f, check_out: undefined })); }}
-                      />
-                    </label>
-                  </div>
+                  <DateRangeField
+                    checkIn={checkIn}
+                    checkOut={checkOut}
+                    invalid={Boolean(fieldErrors.check_in || fieldErrors.check_out)}
+                    onChange={({ check_in, check_out }) => {
+                      setCheckIn(check_in);
+                      setCheckOut(check_out);
+                      setFieldErrors((f) => ({ ...f, check_in: undefined, check_out: undefined }));
+                    }}
+                  />
                   {(fieldErrors.check_in || fieldErrors.check_out) && (
                     <div className="filter-error" role="alert">{fieldErrors.check_in || fieldErrors.check_out}</div>
                   )}

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AnnouncementBar from '../components/AnnouncementBar.jsx';
 import TopNav from '../components/TopNav.jsx';
-import BottomTabBar from '../components/BottomTabBar.jsx';
 import Banner from '../components/Banner.jsx';
 import Icon from '../components/Icon.jsx';
 import { getBookings, cancelBooking } from '../lib/api.js';
@@ -145,7 +144,6 @@ export default function Trips() {
         )}
       </div>
 
-      <BottomTabBar />
     </div>
   );
 }

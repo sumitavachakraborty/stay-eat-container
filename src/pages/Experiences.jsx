@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import AnnouncementBar from '../components/AnnouncementBar.jsx';
 import TopNav from '../components/TopNav.jsx';
-import BottomTabBar from '../components/BottomTabBar.jsx';
 import Banner from '../components/Banner.jsx';
 import Icon from '../components/Icon.jsx';
 import { getExperiences } from '../lib/api.js';
@@ -81,7 +80,6 @@ export default function Experiences() {
         )}
       </div>
 
-      <BottomTabBar />
     </div>
   );
 }
