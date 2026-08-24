@@ -217,6 +217,52 @@ export async function updateMe(attrs) {
   return data.user;
 }
 
+// ── Image uploads ────────────────────────────────────────────────────────────
+
+/**
+ * Upload an image to R2 and return its public URL.
+ *
+ * Two steps on purpose: the API hands back a short-lived presigned PUT, then
+ * the browser sends the bytes straight to R2. Image data never passes through
+ * the Rails process, so a slow phone upload cannot occupy a web worker.
+ *
+ * The storage key is chosen server-side from the signed-in user, so `filename`
+ * only decides the extension.
+ */
+export async function uploadImage(file, purpose = 'avatar') {
+  if (!file) throw new ApiError('Choose an image first.');
+  if (!/^image\/(jpeg|jpg|png|webp|avif)$/i.test(file.type)) {
+    throw new ApiError('Images need to be JPEG, PNG, WebP or AVIF.');
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    throw new ApiError('That image is over 10 MB. Try a smaller one.');
+  }
+
+  const { upload_url: uploadUrl, public_url: publicUrl } = await apiFetch('/uploads/presign', {
+    method: 'POST',
+    body: JSON.stringify({ filename: file.name, content_type: file.type, purpose }),
+  });
+
+  let put;
+  try {
+    put = await fetch(uploadUrl, {
+      method: 'PUT',
+      // No auth header: the signature is in the URL, and sending one would
+      // break the presigned request.
+      headers: { 'Content-Type': file.type },
+      body: file,
+    });
+  } catch {
+    throw new ApiError("The upload didn't reach storage. Check your connection and try again.", { code: 'network' });
+  }
+
+  if (!put.ok) {
+    throw new ApiError(`Storage rejected the upload (${put.status}).`);
+  }
+
+  return publicUrl;
+}
+
 // ── Bookings ─────────────────────────────────────────────────────────────────
 
 export async function getBookings() {

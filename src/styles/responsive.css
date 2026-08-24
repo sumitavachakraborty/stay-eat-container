@@ -96,21 +96,34 @@
    be dropped here to make room; it no longer exists, so the three remaining
    items give way instead of pushing the document wider than the viewport. */
 @media (max-width: 340px) {
-  .topnav { padding: 10px 10px; gap: 6px; }
-  .topnav-right { gap: 2px; }
-  .mode-toggle-btn { padding: 6px 8px; font-size: 11px; }
+  .topnav { padding: 10px 8px; gap: 4px; }
+  .topnav-right { gap: 2px; min-width: 0; }
+  .mode-toggle-btn { padding: 6px 7px; font-size: 11px; }
   .topnav-account-btn { padding: 3px 4px 3px 3px; gap: 4px; }
   .topnav-avatar { width: 26px; height: 26px; }
+  /* The badge hangs off the corner by 2px, which is 2px of document width
+     on a screen this narrow. Tuck it back inside. */
+  .topnav-avatar-badge { top: 0; right: 0; border-width: 1px; }
+
+  /* Five tabs across ~200px: let them shrink instead of pushing the page. */
+  .tab-btn { min-width: 0; padding: 6px 0; }
+  .tab-btn-label { font-size: 9px; }
+  .bottom-tab-bar { padding-left: 2px; padding-right: 2px; gap: 0; }
 }
 
 @media (max-width: 480px) {
-  .popover {
+  .popover,
+  .popover-menu {
     position: fixed;
     top: auto;
     left: 12px;
     right: 12px;
     width: auto;
     max-width: none;
+    /* The base rules set min-width 260/240px. Pinned to both edges, that
+       min-width wins on a narrow screen and pushes the menu past the right
+       edge -- 240px of menu in 181px of space. It has to be free to shrink. */
+    min-width: 0;
     max-height: 70vh;
     overflow-y: auto;
   }
@@ -472,4 +485,18 @@
   /* The label already names the row; the per-cell tags would wrap the text. */
   .qc-cmp-cell.muted::after,
   .qc-cmp-cell.brand::after { display: none; }
+}
+
+/* --- Account page on phones -------------------------------- */
+@media (max-width: 640px) {
+  /* Two columns of address fields do not fit; and side-by-side name/phone
+     inputs end up too narrow to read what you typed. */
+  .acct-grid { grid-template-columns: 1fr; }
+  .acct-card { padding: 18px 16px; border-radius: 18px; }
+  .acct-avatar { width: 64px; height: 64px; }
+  .acct-avatar-initial { font-size: 24px; }
+  .acct-pay-row { flex-wrap: wrap; row-gap: 8px; }
+  .acct-pay-right { width: 100%; justify-content: space-between; }
+  .acct-actions .btn-primary,
+  .acct-actions .btn-secondary { flex: 1; justify-content: center; }
 }

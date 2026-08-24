@@ -36,16 +36,13 @@ export default function BottomTabBar() {
       to: isSignedIn ? '/account' : '/login',
       label: isSignedIn ? 'Account' : 'Log in',
       icon: Icon.User,
-      // /account is not a route; the account menu lives in the top nav, so
-      // signed-in users go to their trips instead of a dead end.
-      resolve: () => (isSignedIn ? '/trips' : '/login'),
     },
   ];
 
   return (
     <nav className="bottom-tab-bar" aria-label="Main">
       {tabs.map((t) => {
-        const target = t.resolve ? t.resolve() : t.to;
+        const target = t.to;
         const active = at(target);
         const I = t.icon;
         return (

@@ -6,6 +6,7 @@ import TopNav from '../components/TopNav.jsx';
 import Icon from '../components/Icon.jsx';
 import { getProperties } from '../lib/api.js';
 import { useConfigValue } from '../lib/ConfigContext.jsx';
+import useReveal from '../lib/useReveal.js';
 
 /**
  * How a Quality Check works, shown rather than explained.
@@ -20,6 +21,20 @@ import { useConfigValue } from '../lib/ConfigContext.jsx';
  */
 
 const EASE = [0.23, 1, 0.32, 1];
+
+/** Small wrapper so a section can reveal without repeating the hook wiring. */
+function Reveal({ className = '', delay = 0, children }) {
+  const [ref, shown] = useReveal();
+  return (
+    <div
+      ref={ref}
+      className={`${className} reveal${shown ? ' shown' : ''}`.trim()}
+      style={delay ? { transitionDelay: `${delay}ms` } : undefined}
+    >
+      {children}
+    </div>
+  );
+}
 
 /** The spine that draws itself as the flow scrolls past. */
 function FlowSpine({ containerRef }) {
@@ -40,17 +55,11 @@ function FlowSpine({ containerRef }) {
 }
 
 function FlowStep({ step, i }) {
-  const reduce = useReducedMotion();
   const I = Icon[step.icon] || Icon.Check;
+  const [ref, shown] = useReveal();
 
   return (
-    <motion.li
-      className="qc-node"
-      initial={reduce ? false : { opacity: 0, transform: 'translateY(20px)' }}
-      whileInView={{ opacity: 1, transform: 'translateY(0px)' }}
-      viewport={{ once: true, margin: '-70px' }}
-      transition={{ duration: 0.5, ease: EASE }}
-    >
+    <li ref={ref} className={`qc-node reveal${shown ? ' shown' : ''}`}>
       <div className="qc-node-marker">
         <span className="qc-node-dot"><I size={17} /></span>
         <span className="qc-node-index">{String(i + 1).padStart(2, '0')}</span>
@@ -59,22 +68,20 @@ function FlowStep({ step, i }) {
         <h3 className="qc-node-title">{step.title}</h3>
         <p className="qc-node-text">{step.body}</p>
       </div>
-    </motion.li>
+    </li>
   );
 }
 
 function CompareRow({ row, i, columns }) {
-  const reduce = useReducedMotion();
   const I = Icon[row.icon] || Icon.Check;
   const [a, b] = columns;
+  const [ref, shown] = useReveal();
 
   return (
-    <motion.div
-      className="qc-cmp-row"
-      initial={reduce ? false : { opacity: 0, transform: 'translateY(14px)' }}
-      whileInView={{ opacity: 1, transform: 'translateY(0px)' }}
-      viewport={{ once: true, margin: '-50px' }}
-      transition={{ duration: 0.42, ease: EASE, delay: i * 0.06 }}
+    <div
+      ref={ref}
+      className={`qc-cmp-row reveal${shown ? ' shown' : ''}`}
+      style={{ transitionDelay: `${Math.min(i, 5) * 60}ms` }}
     >
       <div className="qc-cmp-label">
         <span className="qc-cmp-icon"><I size={16} /></span>
@@ -88,7 +95,7 @@ function CompareRow({ row, i, columns }) {
         <Icon.Check size={14} />
         <span>{row[b.id]}</span>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -98,7 +105,6 @@ export default function QualityChecks() {
   const compare = useConfigValue('quality_check_compare', {});
   const [verified, setVerified] = useState([]);
   const flowRef = useRef(null);
-  const reduce = useReducedMotion();
 
   useEffect(() => {
     getProperties({ min_rating: '4.5', sort: 'rating' })
@@ -115,11 +121,7 @@ export default function QualityChecks() {
       <TopNav />
 
       <div className="page-section">
-        <motion.div
-          initial={reduce ? false : { opacity: 0, transform: 'translateY(14px)' }}
-          animate={{ opacity: 1, transform: 'translateY(0px)' }}
-          transition={{ duration: 0.5, ease: EASE }}
-        >
+        <Reveal>
           <div className="mono" style={{ marginBottom: 12 }}>Quality checks</div>
           <h1 className="display page-title">
             See the room before<br />you ever turn the key.
@@ -127,7 +129,7 @@ export default function QualityChecks() {
           <p className="page-lede">
             Every stay is photographed and verified in the hours before you arrive.
           </p>
-        </motion.div>
+        </Reveal>
 
         {/* ── The flow ────────────────────────────────────────────────── */}
         {steps.length > 0 && (
@@ -141,31 +143,20 @@ export default function QualityChecks() {
 
         {/* ── Stats ───────────────────────────────────────────────────── */}
         {stats.length > 0 && (
-          <motion.div
-            className="qc-stats"
-            initial={reduce ? false : { opacity: 0, transform: 'translateY(16px)' }}
-            whileInView={{ opacity: 1, transform: 'translateY(0px)' }}
-            viewport={{ once: true, margin: '-60px' }}
-            transition={{ duration: 0.5, ease: EASE }}
-          >
+          <Reveal className="qc-stats">
             {stats.map((stat) => (
               <div key={stat.label}><strong>{stat.value}</strong><span>{stat.label}</span></div>
             ))}
-          </motion.div>
+          </Reveal>
         )}
 
         {/* ── Why this is different ───────────────────────────────────── */}
         {rows.length > 0 && columns.length === 2 && (
           <section className="qc-cmp">
-            <motion.div
-              initial={reduce ? false : { opacity: 0, transform: 'translateY(14px)' }}
-              whileInView={{ opacity: 1, transform: 'translateY(0px)' }}
-              viewport={{ once: true, margin: '-60px' }}
-              transition={{ duration: 0.45, ease: EASE }}
-            >
+            <Reveal>
               <h2 className="display qc-cmp-heading">{compare.heading}</h2>
               {compare.lede && <p className="qc-cmp-lede">{compare.lede}</p>}
-            </motion.div>
+            </Reveal>
 
             <div className="qc-cmp-table">
               <div className="qc-cmp-head" aria-hidden="true">
@@ -189,13 +180,7 @@ export default function QualityChecks() {
             </p>
             <div className="qc-verified-grid">
               {verified.map((p, i) => (
-                <motion.div
-                  key={p.id}
-                  initial={reduce ? false : { opacity: 0, transform: 'translateY(14px)' }}
-                  whileInView={{ opacity: 1, transform: 'translateY(0px)' }}
-                  viewport={{ once: true, margin: '-40px' }}
-                  transition={{ duration: 0.4, ease: EASE, delay: Math.min(i, 5) * 0.05 }}
-                >
+                <Reveal key={p.id} delay={Math.min(i, 5) * 50}>
                   <Link to={`/property/${p.id}`} className="qc-verified-card">
                     <img src={p.photos?.[0]} alt={p.name} loading="lazy" />
                     <div>
@@ -204,7 +189,7 @@ export default function QualityChecks() {
                       <span className="status live"><Icon.Shield size={10} /> Verified</span>
                     </div>
                   </Link>
-                </motion.div>
+                </Reveal>
               ))}
             </div>
           </section>

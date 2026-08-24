@@ -122,6 +122,7 @@ export default function TopNav() {
                       <div className="popover-identity-email">{user.email}</div>
                       <span className="status live" style={{ marginTop: 8 }}>{user.role}</span>
                     </div>
+                    <button role="menuitem" className="popover-item" onClick={() => go('/account')}>Account</button>
                     <button role="menuitem" className="popover-item" onClick={() => go('/wishlist')}>
                       Wishlist
                       {count > 0 && <span className="popover-item-count">{count}</span>}

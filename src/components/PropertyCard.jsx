@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
+import useReveal from '../lib/useReveal.js';
 import Icon from './Icon.jsx';
 import { useRegion } from '../lib/RegionContext.jsx';
 import { useWishlist } from '../lib/useWishlist.js';
@@ -39,6 +40,7 @@ export default function PropertyCard({ p, idx = 0, searchQuery = {} }) {
   const { format } = useRegion();
   const { has, toggle } = useWishlist();
   const reduce = useReducedMotion();
+  const [revealRef, shown] = useReveal();
 
   const liked = has(p.id);
   const rating = Number(p.rating) || 0;
@@ -79,18 +81,13 @@ export default function PropertyCard({ p, idx = 0, searchQuery = {} }) {
   }
 
   return (
-    <motion.div
-      initial={reduce ? false : { opacity: 0, transform: 'translateY(16px)' }}
-      whileInView={{ opacity: 1, transform: 'translateY(0px)' }}
-      viewport={{ once: true, margin: '-40px' }}
-      transition={{
-        duration: 0.38,
-        ease: [0.23, 1, 0.32, 1],
-        // Stagger only the first row or so. Beyond that the cards enter the
-        // viewport one at a time anyway, and an index-based delay just makes
-        // the content you scrolled to arrive late.
-        delay: idx < 4 ? idx * 0.05 : 0,
-      }}
+    <div
+      ref={revealRef}
+      className={`reveal${shown ? ' shown' : ''}`}
+      // Stagger only the first row. Beyond that the cards enter the viewport
+      // one at a time anyway, and an index-based delay just makes the content
+      // you scrolled to arrive late.
+      style={idx < 4 ? { transitionDelay: `${idx * 50}ms` } : undefined}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
@@ -202,6 +199,6 @@ export default function PropertyCard({ p, idx = 0, searchQuery = {} }) {
           )}
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
