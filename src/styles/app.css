@@ -220,31 +220,12 @@
 .guest-row-sub { font-size: 13px; color: var(--c-slate); margin-top: 2px; }
 .search-panel-apply { width: 100%; justify-content: center; margin-top: 14px; }
 
-/* ─── CategoryStrip ───────────────────────────────────────── */
-.category-strip {
-  display: flex; align-items: center; gap: 32px;
+/* ─── Filters row ─────────────────────────────────────────────
+   Only rendered once a search is active — see searchActive in Landing. */
+.filters-row {
+  display: flex; align-items: center; gap: 10px;
   border-bottom: 1px solid var(--c-hairline); background: #fff;
 }
-.category-strip-tabs {
-  display: flex; gap: 32px; flex: 1; overflow-x: auto; scrollbar-width: none;
-}
-.category-strip-tabs::-webkit-scrollbar { display: none; }
-
-.category-tab {
-  background: transparent; border: 0; cursor: pointer; padding: 6px 0 14px;
-  color: var(--c-slate); border-bottom: 2px solid transparent;
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
-  opacity: .7; transition: color .2s, opacity .2s, border-color .2s;
-  min-width: 64px; flex-shrink: 0; font-family: var(--f-body);
-}
-.category-tab span { font-size: 12px; font-weight: 500; white-space: nowrap; }
-.category-tab:hover { opacity: 1; color: var(--c-near-black); }
-.category-tab.active {
-  color: var(--c-near-black); opacity: 1; border-bottom-color: var(--c-near-black);
-}
-.category-tab.active span { font-weight: 600; }
-
-.category-strip-filters { gap: 10px; align-items: center; flex-shrink: 0; }
 
 /* The Filters button must stay light — it used to inherit .pill-outline's
    invert-on-hover, which turned it solid black. */
@@ -723,8 +704,7 @@
 
 .searchbar-section { padding: 32px 56px 12px; background: #fff; }
 
-.category-strip { padding: 20px 56px; }
-.category-strip-filters { display: flex; }
+.filters-row { padding: 4px 56px 16px; }
 
 .property-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; }
 .property-grid-section { padding: 28px 56px 56px; background: #fff; }
@@ -754,11 +734,11 @@
 /* Padding is what shrinks, so the dock loses height without the pill itself
    resizing and reflowing its own text mid-animation. */
 .searchbar-section,
-.category-strip {
+.filters-row {
   transition: padding var(--d-menu) var(--ease-out);
 }
 .search-dock.pinned .searchbar-section { padding-top: 12px; padding-bottom: 6px; }
-.search-dock.pinned .category-strip { padding-top: 8px; padding-bottom: 10px; }
+.search-dock.pinned .filters-row { padding-top: 2px; padding-bottom: 10px; }
 
 .search-root.compact .search-desktop { padding: 3px; }
 .search-root.compact .search-seg { padding: 8px 18px; }
@@ -899,11 +879,6 @@
   margin-left: -9px; border-radius: 2px; background: var(--c-coral);
 }
 
-/* Category tab active indicator */
-.category-tab-underline {
-  position: absolute; bottom: -1px; left: 0; right: 0;
-  height: 2px; border-radius: 2px; background: var(--c-near-black);
-}
 
 /* ============================================================
    Account badge + menu count

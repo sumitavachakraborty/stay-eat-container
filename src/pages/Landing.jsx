@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { motion } from 'motion/react';
 import AnnouncementBar from '../components/AnnouncementBar.jsx';
 import TopNav from '../components/TopNav.jsx';
 import SearchBar from '../components/SearchBar.jsx';
-import CategoryStrip from '../components/CategoryStrip.jsx';
 import FiltersPanel, { EMPTY_FILTERS } from '../components/FiltersPanel.jsx';
 import PropertyCard from '../components/PropertyCard.jsx';
 import Banner from '../components/Banner.jsx';
 import Icon from '../components/Icon.jsx';
-import { getProperties, getCategories } from '../lib/api.js';
+import { getProperties } from '../lib/api.js';
 import { useConfig } from '../lib/ConfigContext.jsx';
 
 // The URL is the source of truth for the whole query, so a search is
@@ -16,7 +16,7 @@ import { useConfig } from '../lib/ConfigContext.jsx';
 const QUERY_KEYS = [
   'where', 'near_lat', 'near_lng', 'radius_km',
   'check_in', 'check_out', 'guests',
-  'category', 'property_type', 'min_price', 'max_price',
+  'property_type', 'min_price', 'max_price',
   'bedrooms', 'min_rating', 'amenity_ids', 'sort',
 ];
 
@@ -43,7 +43,6 @@ export default function Landing() {
   const query = useMemo(() => paramsToQuery(searchParams), [searchParams]);
 
   const [properties, setProperties] = useState([]);
-  const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -67,12 +66,6 @@ export default function Landing() {
     },
     [query, setSearchParams],
   );
-
-  useEffect(() => {
-    getCategories()
-      .then(setCategories)
-      .catch(() => setCategories([]));
-  }, []);
 
   // The search dock shrinks once it reaches the top of the viewport.
   //
@@ -143,6 +136,13 @@ export default function Landing() {
 
   const isGeo = Boolean(query.near_lat && query.near_lng);
 
+  // "A search" means the search bar has been used — a destination, dates or a
+  // guest count. Active filters count too, so a filtered view never hides the
+  // control needed to clear it.
+  const searchActive =
+    Boolean(query.where || query.check_in || query.check_out || query.guests || query.near_lat) ||
+    activeFilterCount > 0;
+
   const searchChips = [
     query.where && {
       key: 'where',
@@ -160,11 +160,6 @@ export default function Landing() {
       clear: { check_in: '', check_out: '' },
     },
     query.guests && { key: 'guests', label: `${query.guests} guests`, clear: { guests: '' } },
-    query.category && {
-      key: 'category',
-      label: categories.find((c) => c.id === query.category)?.label || query.category,
-      clear: { category: '' },
-    },
   ].filter(Boolean);
 
   const hasAnyQuery = searchChips.length > 0 || activeFilterCount > 0;
@@ -192,13 +187,29 @@ export default function Landing() {
           />
         </div>
 
-        <CategoryStrip
-          categories={categories}
-          activeCategory={query.category || ''}
-          onCategoryChange={(category) => commit({ category })}
-          onOpenFilters={() => setFiltersOpen(true)}
-          activeFilterCount={activeFilterCount}
-        />
+        {/* Filters only exist once there is a search to narrow. On a bare
+            landing page there is nothing to filter yet, and the row was
+            taking a band of vertical space to say so. */}
+        {searchActive && (
+          <div className="filters-row">
+            <motion.button
+              className={`filters-btn${activeFilterCount > 0 ? ' active' : ''}`}
+              onClick={() => setFiltersOpen(true)}
+              aria-label={`Filters${activeFilterCount ? `, ${activeFilterCount} active` : ''}`}
+              whileTap={{ transform: 'scale(0.96)' }}
+              transition={{ duration: 0.13, ease: [0.23, 1, 0.32, 1] }}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <path d="M4 6h6M14 6h6M4 12h2M10 12h10M4 18h12M20 18h0" />
+                <circle cx="12" cy="6" r="2" />
+                <circle cx="8" cy="12" r="2" />
+                <circle cx="18" cy="18" r="2" />
+              </svg>
+              Filters
+              {activeFilterCount > 0 && <span className="filters-badge">{activeFilterCount}</span>}
+            </motion.button>
+          </div>
+        )}
       </div>
 
       <div className="property-grid-section">

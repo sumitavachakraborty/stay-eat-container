@@ -134,10 +134,6 @@ export async function getPropertyAvailability(id, { check_in, check_out } = {}) 
   return apiFetch(`/properties/${id}/availability${qs({ check_in, check_out })}`);
 }
 
-export async function getCategories() {
-  const data = await apiFetch('/categories');
-  return (Array.isArray(data) ? data : data.categories) ?? [];
-}
 
 export async function getExperiences() {
   const data = await apiFetch('/experiences');

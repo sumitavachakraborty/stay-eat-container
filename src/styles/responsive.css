@@ -57,7 +57,7 @@
 @media (max-width: 768px) {
   .topnav { padding: 14px 20px; }
   .searchbar-section { padding: 16px 20px 10px; }
-  .category-strip { padding: 12px 20px; gap: 16px; }
+  .filters-row { padding: 4px 20px 12px; }
   .property-grid-section { padding: 20px 20px 96px; }
   .detail-nav { padding: 14px 20px; }
   .page-section { padding: 28px 20px 96px; }
@@ -66,7 +66,7 @@
 @media (max-width: 480px) {
   .topnav { padding: 12px 14px; }
   .searchbar-section { padding: 12px 14px 8px; }
-  .category-strip { padding: 10px 14px; gap: 12px; }
+  .filters-row { padding: 4px 14px 10px; }
   .property-grid-section { padding: 14px 14px 96px; }
   .detail-nav { padding: 12px 14px; }
   .page-section { padding: 22px 14px 96px; }
@@ -84,8 +84,6 @@
 @media (max-width: 400px) {
   .topnav-right { gap: 4px; }
   .topnav-account-btn { padding: 4px 6px 4px 4px; gap: 6px; }
-  /* Stay/Host toggle 154px + account 64px still needed trimming to fit
-     the 277px of usable width on a 320px screen. */
   .mode-toggle { padding: 2px; }
   .mode-toggle-btn { padding: 7px 10px; font-size: 12px; }
 }
@@ -94,6 +92,17 @@
 }
 
 /* Popovers must never exceed the screen. */
+/* Split-screen and small foldables sit under 320px. The globe button used to
+   be dropped here to make room; it no longer exists, so the three remaining
+   items give way instead of pushing the document wider than the viewport. */
+@media (max-width: 340px) {
+  .topnav { padding: 10px 10px; gap: 6px; }
+  .topnav-right { gap: 2px; }
+  .mode-toggle-btn { padding: 6px 8px; font-size: 11px; }
+  .topnav-account-btn { padding: 3px 4px 3px 3px; gap: 4px; }
+  .topnav-avatar { width: 26px; height: 26px; }
+}
+
 @media (max-width: 480px) {
   .popover {
     position: fixed;
@@ -107,15 +116,8 @@
   }
 }
 
-/* --- CategoryStrip ----------------------------------------
-   The old rule hid .category-strip-filters below 480px, which took
-   the Filters button and the total-price toggle off every phone --
-   the two controls the strip exists for. They stay; the strip wraps
-   onto a second row instead. */
+/* --- Filters row ------------------------------------------- */
 @media (max-width: 768px) {
-  .category-strip { flex-wrap: wrap; }
-  .category-strip-tabs { order: 2; flex: 1 0 100%; gap: 20px; }
-  .category-strip-filters { order: 1; width: 100%; justify-content: space-between; }
   .filters-btn { min-height: 44px; }
 }
 /* --- Property grid --------------------------------------- */
@@ -324,10 +326,10 @@
    Search dock, calendar, accordion and tab bar on phones
    ============================================================ */
 @media (max-width: 768px) {
-  /* The dock carries the search bar and the filters/category row. Pinned, it
-     has to stay small enough to leave the results readable. */
+  /* The dock carries the search bar and, once a search is on, the filters
+     row. Pinned, it stays small enough to leave the results readable. */
   .search-dock.pinned .searchbar-section { padding: 8px 20px 4px; }
-  .search-dock.pinned .category-strip { padding: 4px 20px 8px; }
+  .search-dock.pinned .filters-row { padding: 2px 20px 8px; }
   .search-dock.pinned .search-mobile { min-height: 44px; padding: 8px 16px; }
   /* Collapsed, the destination alone is enough; dates and guests would wrap
      the bar onto a second line. */
@@ -347,7 +349,7 @@
 
 @media (max-width: 480px) {
   .search-dock.pinned .searchbar-section { padding: 8px 14px 4px; }
-  .search-dock.pinned .category-strip { padding: 4px 14px 8px; }
+  .search-dock.pinned .filters-row { padding: 2px 14px 8px; }
   .search-sheet-body { padding: 10px; gap: 10px; }
   .search-sheet-section { padding: 14px; border-radius: 16px; }
   .cal-weekdays span { font-size: 9.5px; }
