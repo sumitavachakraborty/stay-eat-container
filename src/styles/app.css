@@ -51,12 +51,21 @@
 /* ─── TopNav ──────────────────────────────────────────────── */
 .topnav {
   display: flex; align-items: center; justify-content: space-between;
+  gap: 20px;
   border-bottom: 1px solid var(--c-hairline); background: #fff;
   /* Above .search-dock (90): the account menu opens out of this element, and
      at 30 the whole nav stacking context sat under the sticky search bar. */
   position: relative; z-index: 100;
 }
 .topnav-logo-btn { background: none; border: 0; padding: 0; cursor: pointer; }
+/* The slack between the logo and the account cluster. Whatever sits here —
+   page links, or the search bar on Landing — gets centred in it and is free
+   to shrink, so the logo and account button always keep their space. */
+.topnav-center {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.topnav-logo-btn, .topnav-right { flex-shrink: 0; }
 .topnav-center-links { gap: 28px; align-items: center; }
 .topnav-link {
   background: none; border: 0; padding: 0 0 4px; cursor: pointer;
@@ -119,7 +128,10 @@
 .popover-identity-email { font-size: 12px; color: var(--c-slate); margin-top: 2px; }
 
 /* ─── SearchBar ───────────────────────────────────────────── */
-.search-root { position: relative; max-width: 880px; margin: 0 auto; }
+/* 880px was sized for four segments on a row of its own. Three segments
+   sharing the nav row want less: wide enough for a destination and a date
+   range, narrow enough to leave the logo and account menu breathing room. */
+.search-root { position: relative; width: 100%; max-width: 560px; margin: 0 auto; }
 
 .search-desktop {
   align-items: center; background: #fff; border-radius: 999px;
@@ -727,6 +739,8 @@
 /* The ampersand in the mark is lighter and italic against the bold words. */
 .logo-amp { font-weight: 400; font-style: italic; padding: 0 .04em; }
 
+/* Only used as a wrapper on pages that still render the bar on its own row;
+   Landing hands it to the nav's centre slot instead. */
 .searchbar-section { padding: 32px 56px 12px; background: #fff; }
 
 .filters-row { padding: 4px 56px 16px; }
@@ -758,17 +772,18 @@
 }
 /* Padding is what shrinks, so the dock loses height without the pill itself
    resizing and reflowing its own text mid-animation. */
-.searchbar-section,
+.topnav,
 .filters-row {
   transition: padding var(--d-menu) var(--ease-out);
 }
-.search-dock.pinned .searchbar-section { padding-top: 12px; padding-bottom: 6px; }
+/* Pinned, the whole header tightens rather than a separate search row. */
+.search-dock.pinned .topnav { padding-top: 12px; padding-bottom: 12px; }
 .search-dock.pinned .filters-row { padding-top: 2px; padding-bottom: 10px; }
 
 .search-root.compact .search-desktop { padding: 3px; }
-.search-root.compact .search-seg { padding: 8px 18px; }
-.search-root.compact .search-seg-label { font-size: 11px; margin-bottom: 2px; }
-.search-root.compact .search-submit { height: 40px; min-width: 40px; }
+.search-root.compact .search-seg { padding: 7px 16px; }
+.search-root.compact .search-seg-label { font-size: 10.5px; margin-bottom: 1px; }
+.search-root.compact .search-submit { height: 38px; min-width: 38px; }
 
 /* ============================================================
    Calendar

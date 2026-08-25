@@ -197,8 +197,6 @@ export default function SearchBar({ value, onSearch, compact = false }) {
 
   const summary = {
     where: draft.where || 'Search destinations',
-    in: shortLabel(draft.check_in) || 'Add dates',
-    out: shortLabel(draft.check_out) || 'Add dates',
     who: totalGuests > 0
       ? `${totalGuests} guest${totalGuests > 1 ? 's' : ''}${draft.infants ? `, ${draft.infants} infant${draft.infants > 1 ? 's' : ''}` : ''}`
       : 'Add guests',
@@ -361,9 +359,11 @@ export default function SearchBar({ value, onSearch, compact = false }) {
       <div className={`search-desktop${open ? ' focused' : ''}`}>
         {segment('where', 'Where', summary.where, !draft.where, 1.5)}
         <div className="search-divider" />
-        {segment('dates', 'Check in', summary.in, !draft.check_in)}
-        <div className="search-divider" />
-        {segment('dates', 'Check out', summary.out, !draft.check_out)}
+        {/* One "When" segment, not a Check in / Check out pair. The panel it
+            opens is a two-month range calendar that sets both dates, so two
+            segments duplicated the same control and cost the bar the width of
+            an extra field for nothing. */}
+        {segment('dates', 'When', dateSummary, !draft.check_in)}
         <div className="search-divider" />
         {segment('who', 'Who', summary.who, totalGuests === 0)}
 

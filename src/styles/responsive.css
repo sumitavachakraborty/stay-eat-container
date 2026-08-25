@@ -53,9 +53,30 @@
   .bottom-tab-bar { display: flex; }
 }
 
+/* --- Search in the nav row --------------------------------
+   Sharing one line only works while the row can spare the 560px the three
+   segments need. Available width is roughly
+   viewport - logo(135) - account(244) - gaps - page padding, so 560px runs
+   out just under 1100px. Measured: at 1024px the bar is 493px and both
+   "Where" and "When" ellipsis; at 1100px nothing truncates. Below that the
+   search takes its own row and gets the full width instead.
+
+   Scoped to .search-dock so it only affects Landing, where the centre slot
+   holds the search. Other pages keep their nav links inline. */
+@media (max-width: 1099px) {
+  .search-dock .topnav { flex-wrap: wrap; row-gap: 12px; }
+  .search-dock .topnav-center { order: 3; flex: 1 0 100%; }
+  .search-dock .search-root { max-width: 720px; }
+}
+
 /* --- Section padding -------------------------------------- */
 @media (max-width: 768px) {
-  .topnav { padding: 14px 20px; }
+  /* Nothing fits beside the logo and the account button on a phone, so the
+     centre slot wraps to a second line and becomes the full-width search bar
+     it always was here. */
+  .topnav { padding: 14px 20px 12px; flex-wrap: wrap; row-gap: 12px; }
+  .topnav-center { order: 3; flex: 1 0 100%; }
+  .search-root { max-width: none; }
   .searchbar-section { padding: 16px 20px 10px; }
   .filters-row { padding: 4px 20px 12px; }
   .property-grid-section { padding: 20px 20px 96px; }
@@ -64,7 +85,7 @@
   .detail-body { padding: 20px 20px 96px; }
 }
 @media (max-width: 480px) {
-  .topnav { padding: 12px 14px; }
+  .topnav { padding: 12px 14px 10px; row-gap: 10px; }
   .searchbar-section { padding: 12px 14px 8px; }
   .filters-row { padding: 4px 14px 10px; }
   .property-grid-section { padding: 14px 14px 96px; }
@@ -357,7 +378,7 @@
 @media (max-width: 768px) {
   /* The dock carries the search bar and, once a search is on, the filters
      row. Pinned, it stays small enough to leave the results readable. */
-  .search-dock.pinned .searchbar-section { padding: 8px 20px 4px; }
+  .search-dock.pinned .topnav { padding: 8px 20px 8px; row-gap: 8px; }
   .search-dock.pinned .filters-row { padding: 2px 20px 8px; }
   .search-dock.pinned .search-mobile { min-height: 44px; padding: 8px 16px; }
   /* Collapsed, the destination alone is enough; dates and guests would wrap
@@ -377,7 +398,7 @@
 }
 
 @media (max-width: 480px) {
-  .search-dock.pinned .searchbar-section { padding: 8px 14px 4px; }
+  .search-dock.pinned .topnav { padding: 8px 14px 8px; row-gap: 8px; }
   .search-dock.pinned .filters-row { padding: 2px 14px 8px; }
   .search-sheet-body { padding: 10px; gap: 10px; }
   .search-sheet-section { padding: 14px; border-radius: 16px; }

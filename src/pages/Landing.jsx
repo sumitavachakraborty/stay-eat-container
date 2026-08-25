@@ -170,21 +170,27 @@ export default function Landing() {
   return (
     <div className="app" style={{ minHeight: '100vh' }}>
       <AnnouncementBar />
-      <TopNav />
 
       <div ref={sentinelRef} aria-hidden="true" className="search-dock-sentinel" />
 
-      {/* Search and filters travel together and pin to the top of the
+      {/* Nav, search and filters travel together and pin to the top of the
           viewport. Sticky rather than fixed, so the page reserves the space
-          and nothing jumps when it engages. */}
+          and nothing jumps when it engages.
+
+          The search bar is handed to TopNav's centre slot rather than sitting
+          in a row of its own, so on desktop the logo, the search and the
+          account menu share one line. CSS wraps the search onto its own row
+          on phones. */}
       <div className={`search-dock${pinned ? ' pinned' : ''}`}>
-        <div className="searchbar-section">
-          <SearchBar
-            value={query}
-            onSearch={(next) => commit(next)}
-            compact={pinned}
-          />
-        </div>
+        <TopNav
+          center={(
+            <SearchBar
+              value={query}
+              onSearch={(next) => commit(next)}
+              compact={pinned}
+            />
+          )}
+        />
 
         {/* Filters only exist once there is a search to narrow. On a bare
             landing page there is nothing to filter yet, and the row was

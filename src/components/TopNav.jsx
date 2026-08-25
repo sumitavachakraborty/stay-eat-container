@@ -35,7 +35,7 @@ function useDismissable(open, onClose) {
  * on the site goes through. Only the picker UI was removed, so nothing
  * about price rendering changed.
  */
-export default function TopNav() {
+export default function TopNav({ center = null }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isSignedIn, logout } = useAuth();
@@ -64,18 +64,26 @@ export default function TopNav() {
         <Logo />
       </button>
 
-      <nav className="topnav-center-links" aria-label="Primary">
-        {navLinks.map((link) => (
-          <button
-            key={link.to}
-            onClick={() => navigate(link.to)}
-            className={`topnav-link${isActive(link.to) ? ' active' : ''}`}
-            aria-current={isActive(link.to) ? 'page' : undefined}
-          >
-            {link.label}
-          </button>
-        ))}
-      </nav>
+      {/* The middle of the nav row. Landing puts the search bar here so the
+          logo, search and account sit on one line; everywhere else it is the
+          page links. On phones CSS wraps this slot onto its own row, because
+          nothing else fits beside the logo and the account button. */}
+      <div className="topnav-center">
+        {center || (
+          <nav className="topnav-center-links" aria-label="Primary">
+            {navLinks.map((link) => (
+              <button
+                key={link.to}
+                onClick={() => navigate(link.to)}
+                className={`topnav-link${isActive(link.to) ? ' active' : ''}`}
+                aria-current={isActive(link.to) ? 'page' : undefined}
+              >
+                {link.label}
+              </button>
+            ))}
+          </nav>
+        )}
+      </div>
 
       <div className="topnav-right">
         <div className="mode-toggle" role="group" aria-label="Switch between Traveller and Host view">
