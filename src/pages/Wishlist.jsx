@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AnnouncementBar from '../components/AnnouncementBar.jsx';
 import TopNav from '../components/TopNav.jsx';
@@ -20,33 +20,52 @@ export default function Wishlist() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  // Fetched stays are cached by id, so un-saving one is a local filter.
+  // Previously any change to `ids` -- a removal included -- set loading and
+  // refetched everything, which replaced the whole grid with skeletons. Tapping
+  // a heart therefore looked like the page emptying itself.
+  const cacheRef = useRef(new Map());
+
   useEffect(() => {
     let cancelled = false;
+    const cache = cacheRef.current;
 
-    if (ids.length === 0) {
-      setStays([]);
+    const known = ids.filter((id) => cache.has(id)).map((id) => cache.get(id));
+    setStays(known);
+
+    const missing = ids.filter((id) => !cache.has(id));
+    if (missing.length === 0) {
       setLoading(false);
+      setError('');
       return () => { cancelled = true; };
     }
 
-    setLoading(true);
+    // Skeletons only when there is genuinely nothing to show yet.
+    setLoading(known.length === 0);
     setError('');
-    Promise.all(ids.map((id) => getProperty(id).catch(() => null)))
-      .then((results) => {
+
+    Promise.all(
+      missing.map((id) => getProperty(id).then((prop) => [id, prop]).catch(() => [id, null])),
+    )
+      .then((pairs) => {
         if (cancelled) return;
-        const found = results.filter(Boolean);
-        setStays(found);
-        // A saved stay can be delisted; say so rather than silently showing
-        // a shorter list than the badge count promised.
-        if (found.length < ids.length) {
-          setError(`${ids.length - found.length} saved stay${ids.length - found.length === 1 ? ' is' : 's are'} no longer listed.`);
+        let failed = 0;
+        pairs.forEach(([id, prop]) => {
+          if (prop) cache.set(id, prop);
+          else failed += 1;
+        });
+        setStays(ids.filter((id) => cache.has(id)).map((id) => cache.get(id)));
+        // A saved stay can be delisted; say so rather than silently showing a
+        // shorter list than the badge count promised.
+        if (failed > 0) {
+          setError(`${failed} saved stay${failed === 1 ? ' is' : 's are'} no longer listed.`);
         }
       })
       .catch(() => { if (!cancelled) setError("We can't reach stay and eat right now."); })
       .finally(() => { if (!cancelled) setLoading(false); });
 
     return () => { cancelled = true; };
-  }, [ids.join(',')]);
+  }, [ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="app" style={{ minHeight: '100vh' }}>

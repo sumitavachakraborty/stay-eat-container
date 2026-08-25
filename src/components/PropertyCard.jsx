@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, useReducedMotion } from 'motion/react';
+import { useReducedMotion } from 'motion/react';
 import useReveal from '../lib/useReveal.js';
 import Icon from './Icon.jsx';
 import { useRegion } from '../lib/RegionContext.jsx';
@@ -108,26 +108,21 @@ export default function PropertyCard({ p, idx = 0, searchQuery = {} }) {
 
         {p.badge && <div className="card-badge">{p.badge}</div>}
 
-        <motion.button
+        {/* Plain button. This was a motion.button whose child span was keyed
+            on `liked`, so every toggle remounted it and replayed a spring
+            from scale(0.6) — the same pattern that stranded the nav icons.
+            Press is CSS :active and the like still pops, via a keyframe with
+            no fill-mode, so a stalled animation leaves the heart at its
+            natural size rather than invisible. */}
+        <button
+          type="button"
           onClick={(e) => { e.stopPropagation(); toggle(p.id); }}
-          className="card-heart"
+          className={`card-heart${liked ? ' liked' : ''}`}
           aria-label={liked ? 'Remove from wishlist' : 'Save to wishlist'}
           aria-pressed={liked}
-          whileTap={{ transform: 'scale(0.85)' }}
-          transition={{ duration: 0.13, ease: [0.23, 1, 0.32, 1] }}
         >
-          <motion.span
-            // A saved stay is a rare, deliberate action, so it gets the
-            // delight budget: one small overshoot on the way in only.
-            key={liked ? 'on' : 'off'}
-            initial={reduce ? false : { transform: 'scale(0.6)' }}
-            animate={{ transform: 'scale(1)' }}
-            transition={{ type: 'spring', duration: 0.4, bounce: 0.3 }}
-            style={{ display: 'flex' }}
-          >
-            <Icon.Heart size={22} fill={liked ? '#ff7759' : 'rgba(0,0,0,.35)'} stroke="#fff" strokeW={1.8} />
-          </motion.span>
-        </motion.button>
+          <Icon.Heart size={22} fill={liked ? '#ff7759' : 'rgba(0,0,0,.35)'} stroke="#fff" strokeW={1.8} />
+        </button>
 
         {photos.length > 1 && (
           <div className="card-dots">

@@ -273,6 +273,15 @@
   color: #fff; cursor: pointer; filter: drop-shadow(0 1px 2px rgba(0,0,0,.4));
   padding: 0; line-height: 0;
 }
+/* No animation on the heart, deliberately.
+   A scale-in keyframe left it rendering at scale(0.7) whenever the animation
+   did not advance -- a 22px icon drawn at 15px, which reads as the heart
+   half-disappearing. The like is already unmistakable from the fill going
+   grey to coral, so the motion was carrying no information and was the only
+   thing that could draw the icon at the wrong size.
+   :active has no transition either: it snaps down and back with nothing to
+   interpolate, so there is no intermediate state to get stuck in. */
+.card-heart:active { transform: scale(0.85); }
 .card-dots {
   position: absolute; bottom: 12px; left: 0; right: 0;
   display: flex; justify-content: center; gap: 4px;
@@ -874,10 +883,19 @@
    ============================================================ */
 .tab-btn-icon { position: relative; display: flex; }
 .tab-btn-badge {
-  position: absolute; top: -4px; right: -7px;
-  min-width: 15px; height: 15px; padding: 0 3px;
+  position: absolute; top: -5px; right: -8px;
+  /* Flex-centred with line-height 1. Centring a digit *with* line-height
+     inside a fixed-height box does not survive a border or a font whose
+     metrics differ from the one intended, and the glyph ends up looking
+     clipped -- the line box was overflowing the content box (16 vs 14).
+     min-width == height keeps one digit circular; two ("9+") widen it. */
+  box-sizing: border-box;
+  min-width: 16px; height: 16px; padding: 0 4px;
+  display: inline-flex; align-items: center; justify-content: center;
   border-radius: 999px; background: var(--c-coral); color: #fff;
-  font: 600 9.5px/15px var(--f-mono); text-align: center;
+  font: 600 10px/1 var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 
@@ -885,11 +903,18 @@
    Account badge + menu count
    ============================================================ */
 .topnav-avatar-badge {
-  position: absolute; top: -2px; right: -2px;
-  min-width: 16px; height: 16px; padding: 0 3px;
+  position: absolute; top: -4px; right: -4px;
+  /* 18px border-box leaves 14px of content inside the 2px ring, which a
+     10px glyph at line-height 1 sits in comfortably. min-width == height so a
+     single digit is a circle. */
+  box-sizing: border-box;
+  min-width: 18px; height: 18px; padding: 0 4px;
+  display: inline-flex; align-items: center; justify-content: center;
   border-radius: 999px; background: var(--c-coral); color: #fff;
-  font: 600 10px/16px var(--f-mono); text-align: center;
+  font: 600 10px/1 var(--f-mono);
+  font-variant-numeric: tabular-nums;
   border: 2px solid #fff;
+  white-space: nowrap;
 }
 .popover-item-count {
   margin-left: auto; font: 600 11px/1 var(--f-mono);
