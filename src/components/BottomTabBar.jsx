@@ -1,5 +1,4 @@
 import { useNavigate, useLocation } from 'react-router-dom';
-import { motion } from 'motion/react';
 import Icon from './Icon.jsx';
 import { useAuth } from '../lib/AuthContext.jsx';
 import { useWishlist } from '../lib/useWishlist.js';
@@ -11,13 +10,22 @@ import { useWishlist } from '../lib/useWishlist.js';
  * pages individually and was simply missing from the rest, so the property
  * detail page had no way back out on a phone.
  *
- * The centre slot used to be a decorative logo button that went to Home,
- * duplicating the Home tab. It is Wishlist now: five real destinations.
+ * Deliberately contains no JS-driven motion. It previously used
+ * `motion.button` with `whileTap` and a shared `layoutId` underline, which
+ * put three compositing hazards in the one element that is always on screen:
  *
- * Motion: tab presses get scale feedback only. The active underline uses a
- * shared layoutId so it slides between tabs instead of cutting — the tabs
- * are pressed often, so this is the one place motion earns its keep, and it
- * stays at 200ms.
+ *   - each tap wrote an inline `transform` onto a button, making every tab
+ *     its own composited layer, and left it applied if the pointerup was
+ *     lost to the navigation that the tap triggered
+ *   - `layoutId` makes Motion measure and re-position the underline across a
+ *     route change, exactly while the tree is remounting
+ *   - the bar itself had `backdrop-filter` while `position: fixed`
+ *
+ * Together those are a known way for children of a fixed, backdrop-filtered
+ * element to stop painting on mobile GPUs — reported here as the icons
+ * disappearing after a tab is tapped. Press feedback is a CSS `:active`
+ * transform now and the active marker is a CSS pseudo-element, so nothing
+ * about whether this bar is visible depends on an animation frame.
  */
 export default function BottomTabBar() {
   const navigate = useNavigate();
@@ -42,33 +50,23 @@ export default function BottomTabBar() {
   return (
     <nav className="bottom-tab-bar" aria-label="Main">
       {tabs.map((t) => {
-        const target = t.to;
-        const active = at(target);
+        const active = at(t.to);
         const I = t.icon;
         return (
-          <motion.button
+          <button
             key={t.label}
             type="button"
             className={`tab-btn${active ? ' active' : ''}`}
-            onClick={() => navigate(target)}
+            onClick={() => navigate(t.to)}
             aria-current={active ? 'page' : undefined}
             aria-label={t.label}
-            whileTap={{ transform: 'scale(0.92)' }}
-            transition={{ duration: 0.13, ease: [0.23, 1, 0.32, 1] }}
           >
             <span className="tab-btn-icon">
               <I size={21} />
               {t.badge > 0 && <span className="tab-btn-badge">{t.badge > 9 ? '9+' : t.badge}</span>}
             </span>
             <span className="tab-btn-label">{t.label}</span>
-            {active && (
-              <motion.span
-                layoutId="tab-underline"
-                className="tab-btn-underline"
-                transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-              />
-            )}
-          </motion.button>
+          </button>
         );
       })}
     </nav>

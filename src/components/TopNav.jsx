@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import Logo from './Logo.jsx';
 import Icon from './Icon.jsx';
 import { useAuth } from '../lib/AuthContext.jsx';
@@ -42,7 +41,6 @@ export default function TopNav() {
   const { user, isSignedIn, logout } = useAuth();
   const navLinks = useConfigValue('traveller_nav', []);
   const { count } = useWishlist();
-  const reduce = useReducedMotion();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useDismissable(menuOpen, () => setMenuOpen(false));
@@ -86,35 +84,36 @@ export default function TopNav() {
         </div>
 
         <div ref={menuRef} className="topnav-popover-anchor">
-          <motion.button
+          {/* A plain button, pressed via CSS. It used to be a motion.button
+              with whileTap, which writes an inline transform and can keep it
+              if the pointerup is lost to the navigation the tap caused. */}
+          <button
             className="topnav-account-btn"
             onClick={() => setMenuOpen((v) => !v)}
             aria-expanded={menuOpen}
             aria-haspopup="menu"
             aria-label={isSignedIn ? `Account menu for ${user.name}` : 'Account, wishlist and sign in'}
-            whileTap={{ transform: 'scale(0.95)' }}
-            transition={{ duration: 0.13, ease: [0.23, 1, 0.32, 1] }}
           >
             <Icon.Menu />
             <span className={`topnav-avatar${isSignedIn ? ' signed-in' : ''}`}>
               {isSignedIn ? initial : <Icon.User size={15} />}
             </span>
             {count > 0 && <span className="topnav-avatar-badge" aria-hidden="true">{count > 9 ? '9+' : count}</span>}
-          </motion.button>
+          </button>
 
-          <AnimatePresence>
-            {menuOpen && (
-              <motion.div
-                className="popover popover-menu"
-                role="menu"
-                // Scales out of the button that opened it rather than its own
-                // centre, so the menu reads as coming from the trigger.
-                style={{ transformOrigin: 'top right' }}
-                initial={reduce ? { opacity: 0 } : { opacity: 0, transform: 'scale(0.96) translateY(-4px)' }}
-                animate={{ opacity: 1, transform: 'scale(1) translateY(0px)' }}
-                exit={reduce ? { opacity: 0 } : { opacity: 0, transform: 'scale(0.97) translateY(-2px)' }}
-                transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-              >
+          {/* Plain conditional render. `.popover` already carries a CSS
+              `fade-up` entry animation, and wrapping it in Motion layered an
+              inline opacity:0 on top of that — so whether the menu was
+              visible at all depended on a JS tween finishing. It opens with
+              CSS and closes by unmounting, which cannot strand it. */}
+          {menuOpen && (
+            <div
+              className="popover popover-menu"
+              role="menu"
+              // Scales out of the button that opened it rather than its own
+              // centre, so the menu reads as coming from the trigger.
+              style={{ transformOrigin: 'top right' }}
+            >
                 {isSignedIn ? (
                   <>
                     <div className="popover-identity">
@@ -161,9 +160,8 @@ export default function TopNav() {
                     <button role="menuitem" className="popover-item" onClick={handleHostToggle}>Host your home</button>
                   </>
                 )}
-              </motion.div>
-            )}
-          </AnimatePresence>
+            </div>
+          )}
         </div>
       </div>
     </header>

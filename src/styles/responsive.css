@@ -298,8 +298,11 @@
     justify-content: space-around;
     gap: 2px;
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-    background: rgba(255, 255, 255, .96);
-    backdrop-filter: saturate(160%) blur(12px);
+    /* Opaque, and no backdrop-filter. At 96% opacity the blur behind it was
+       invisible anyway, while backdrop-filter on a position:fixed element is
+       a known way for composited children to stop painting on mobile GPUs —
+       which is exactly the reported "icons disappear after tapping a tab". */
+    background: #fff;
     border-top: 1px solid var(--c-hairline);
   }
   .tab-btn {
@@ -318,6 +321,17 @@
     cursor: pointer;
   }
   .tab-btn.active { color: var(--c-coral); }
+  /* Replaces the shared-layoutId underline, which made Motion re-measure
+     across every route change. */
+  .tab-btn.active::after {
+    content: '';
+    position: absolute; top: 0; left: 50%;
+    width: 18px; height: 2px; margin-left: -9px;
+    border-radius: 2px; background: var(--c-coral);
+  }
+  /* Press feedback, previously whileTap. */
+  .tab-btn:active { transform: scale(0.92); }
+  .tab-btn { transition: transform var(--d-press) var(--ease-out); }
 }
 
 /* --- Touch affordances --------------------------------- */
@@ -391,10 +405,11 @@
   .gallery-counter {
     display: block;
     position: absolute; bottom: 12px; right: 12px;
-    background: rgba(0, 0, 0, .58); color: #fff;
+    /* Solid rather than a blurred backdrop: this sits over a composited
+       scroll-snap track, and the pill is dark enough to read without it. */
+    background: rgba(0, 0, 0, .72); color: #fff;
     font: 500 11.5px/1 var(--f-mono); letter-spacing: .04em;
     padding: 6px 9px; border-radius: 999px;
-    backdrop-filter: blur(6px);
     pointer-events: none;
   }
 
