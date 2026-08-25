@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { motion } from 'motion/react';
 import AnnouncementBar from '../components/AnnouncementBar.jsx';
 import TopNav from '../components/TopNav.jsx';
 import SearchBar from '../components/SearchBar.jsx';
@@ -192,12 +191,10 @@ export default function Landing() {
             taking a band of vertical space to say so. */}
         {searchActive && (
           <div className="filters-row">
-            <motion.button
+            <button
               className={`filters-btn${activeFilterCount > 0 ? ' active' : ''}`}
               onClick={() => setFiltersOpen(true)}
               aria-label={`Filters${activeFilterCount ? `, ${activeFilterCount} active` : ''}`}
-              whileTap={{ transform: 'scale(0.96)' }}
-              transition={{ duration: 0.13, ease: [0.23, 1, 0.32, 1] }}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                 <path d="M4 6h6M14 6h6M4 12h2M10 12h10M4 18h12M20 18h0" />
@@ -207,7 +204,7 @@ export default function Landing() {
               </svg>
               Filters
               {activeFilterCount > 0 && <span className="filters-badge">{activeFilterCount}</span>}
-            </motion.button>
+            </button>
           </div>
         )}
       </div>

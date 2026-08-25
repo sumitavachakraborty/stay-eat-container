@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import Icon from './Icon.jsx';
 import { getAmenities } from '../lib/api.js';
 import { useConfigValue } from '../lib/ConfigContext.jsx';
@@ -17,14 +16,13 @@ const EMPTY = {
 /**
  * One collapsible amenity category.
  *
- * Height is the animated property here. That is normally forbidden — it
- * triggers layout, paint and composite — but an accordion has no transform
- * equivalent, so it is the sanctioned exception. Kept at 220ms and paired
- * with opacity so the content does not appear to stretch.
+ * Opens and closes by mounting, not by animating height. An animated height
+ * needs an exit to collapse, and a stalled exit leaves the panel open with
+ * the content it was supposed to hide. The chevron rotates in CSS off the
+ * parent's .open class, and the panel fades in on mount.
  */
 function AmenityGroup({ category, items, selected, onToggle }) {
   const [open, setOpen] = useState(false);
-  const reduce = useReducedMotion();
   const chosen = items.filter((a) => selected.includes(a.id)).length;
 
   return (
@@ -37,25 +35,13 @@ function AmenityGroup({ category, items, selected, onToggle }) {
       >
         <span className="acc-title">{category}</span>
         {chosen > 0 && <span className="acc-count">{chosen}</span>}
-        <motion.span
-          className="acc-chevron"
-          animate={{ transform: `rotate(${open ? 90 : 0}deg)` }}
-          transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-        >
+        <span className="acc-chevron">
           <Icon.ChevronRight size={16} />
-        </motion.span>
+        </span>
       </button>
 
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            className="acc-panel"
-            initial={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
-            animate={reduce ? { opacity: 1 } : { height: 'auto', opacity: 1 }}
-            exit={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
-            style={{ overflow: 'hidden' }}
-          >
+      {open && (
+        <div className="acc-panel">
             <div className="chip-row acc-chips">
               {items.map((a) => {
                 const on = selected.includes(a.id);
@@ -72,9 +58,8 @@ function AmenityGroup({ category, items, selected, onToggle }) {
                 );
               })}
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
     </div>
   );
 }
@@ -85,7 +70,6 @@ export default function FiltersPanel({ open, value, onApply, onClose, resultCoun
   const sorts = useConfigValue('sort_options', []);
   const ratings = useConfigValue('rating_filters', []);
   const bedroomFilters = useConfigValue('bedroom_filters', []);
-  const reduce = useReducedMotion();
 
   const [draft, setDraft] = useState({ ...EMPTY, ...value });
   const [amenities, setAmenities] = useState([]);
@@ -130,27 +114,20 @@ export default function FiltersPanel({ open, value, onApply, onClose, resultCoun
     draft.min_price !== '' && draft.max_price !== '' && Number(draft.max_price) < Number(draft.min_price);
 
   return (
-    <AnimatePresence>
+    <>
       {open && (
-        <motion.div
+        <div
           className="sheet-backdrop"
           onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
         >
-          <motion.div
+          {/* Opens with the CSS animation on .sheet and unmounts on close.
+              An exit animation here kept a fixed full-screen backdrop
+              mounted after Apply, covering the page behind it. */}
+          <div
             className="sheet"
             role="dialog"
             aria-modal="true"
             aria-label="Filters"
-            // Exits the way it came in. On a phone the sheet is bottom-anchored,
-            // so it travels by its own height rather than a pixel guess.
-            initial={reduce ? { opacity: 0 } : { transform: 'translateY(100%)' }}
-            animate={{ transform: 'translateY(0%)', opacity: 1 }}
-            exit={reduce ? { opacity: 0 } : { transform: 'translateY(100%)' }}
-            transition={{ duration: 0.32, ease: [0.32, 0.72, 0, 1] }}
           >
             <header className="sheet-head">
               <button className="sheet-close" onClick={onClose} aria-label="Close filters">
@@ -285,10 +262,10 @@ export default function FiltersPanel({ open, value, onApply, onClose, resultCoun
                 {resultCount === undefined ? 'Show stays' : `Show ${resultCount} stay${resultCount === 1 ? '' : 's'}`}
               </button>
             </footer>
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
       )}
-    </AnimatePresence>
+    </>
   );
 }
 

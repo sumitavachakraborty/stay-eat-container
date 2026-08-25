@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import Icon from './Icon.jsx';
 
 /**
@@ -131,7 +130,6 @@ export default function Calendar({
   months = 1,
   unavailable = new Set(),
 }) {
-  const reduce = useReducedMotion();
   const today = useMemo(() => new Date(), []);
   const minKey = toKey(today);
 
@@ -172,8 +170,6 @@ export default function Calendar({
     return { y: d.getFullYear(), m: d.getMonth() };
   });
 
-  const slide = reduce ? 0 : 18;
-
   return (
     <div className="cal" onMouseLeave={() => setHovered('')}>
       <div className="cal-head">
@@ -192,15 +188,10 @@ export default function Calendar({
       </div>
 
       <div className="cal-viewport">
-        <AnimatePresence initial={false} mode="wait" custom={dir}>
-          <motion.div
-            key={`${cursor.y}-${cursor.m}`}
-            className="cal-months"
-            initial={{ opacity: 0, transform: `translateX(${dir > 0 ? slide : -slide}px)` }}
-            animate={{ opacity: 1, transform: 'translateX(0px)' }}
-            exit={{ opacity: 0, transform: `translateX(${dir > 0 ? -slide : slide}px)` }}
-            transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
-          >
+        {/* `key` on the month makes React swap the grid outright. There is no
+            exit animation: with `mode="wait"` a stalled exit left the previous
+            month mounted and the new one never arrived. */}
+        <div key={`${cursor.y}-${cursor.m}`} className="cal-months">
             {shown.map((s) => (
               <MonthGrid
                 key={`${s.y}-${s.m}`}
@@ -215,8 +206,7 @@ export default function Calendar({
                 unavailable={unavailable}
               />
             ))}
-          </motion.div>
-        </AnimatePresence>
+        </div>
       </div>
 
       <div className="cal-foot">

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import Icon from './Icon.jsx';
 import Calendar, { toKey, fromKey, shortLabel, nightsBetween } from './Calendar.jsx';
 import { suggestDestinations, reverseGeocode, getCurrentPosition } from '../lib/api.js';
@@ -32,7 +31,6 @@ export default function SearchBar({ value, onSearch, compact = false }) {
   const datePresets = useConfigValue('date_presets', []);
   const radii = radiusConfig.options || [];
   const defaultRadius = radiusConfig.default_km || 75;
-  const reduce = useReducedMotion();
 
   const [open, setOpen] = useState(null);   // desktop popover: 'where' | 'dates' | 'who'
   const [sheet, setSheet] = useState(false); // mobile full-screen sheet
@@ -356,15 +354,6 @@ export default function SearchBar({ value, onSearch, compact = false }) {
     </div>
   ));
 
-  const popTransition = { duration: 0.18, ease: [0.23, 1, 0.32, 1] };
-  const popIn = reduce
-    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
-    : {
-        initial: { opacity: 0, transform: 'scale(0.98) translateY(-6px)' },
-        animate: { opacity: 1, transform: 'scale(1) translateY(0px)' },
-        exit: { opacity: 0, transform: 'scale(0.99) translateY(-4px)' },
-      };
-
   return (
     <div ref={rootRef} className={`search-root${compact ? ' compact' : ''}`}>
       {/* ── Desktop pill ─────────────────────────────────────────────── */}
@@ -377,27 +366,23 @@ export default function SearchBar({ value, onSearch, compact = false }) {
         <div className="search-divider" />
         {segment('who', 'Who', summary.who, totalGuests === 0)}
 
-        <motion.button
+        <button
           type="button"
           className="btn-primary coral search-submit"
           onClick={submit}
           aria-label="Search"
-          whileTap={{ transform: 'scale(0.94)' }}
-          transition={{ duration: 0.13, ease: [0.23, 1, 0.32, 1] }}
         >
           <Icon.Search size={16} />
           {open && <span className="search-submit-label">Search</span>}
-        </motion.button>
+        </button>
       </div>
 
       {/* ── Mobile trigger ───────────────────────────────────────────── */}
-      <motion.button
+      <button
         type="button"
         className="search-mobile"
         onClick={() => setSheet(true)}
         aria-label="Search stays"
-        whileTap={{ transform: 'scale(0.985)' }}
-        transition={{ duration: 0.13, ease: [0.23, 1, 0.32, 1] }}
       >
         <Icon.Search size={16} />
         <span className="search-mobile-text">
@@ -411,59 +396,52 @@ export default function SearchBar({ value, onSearch, compact = false }) {
             </span>
           )}
         </span>
-      </motion.button>
+      </button>
 
-      {/* ── Desktop popovers ─────────────────────────────────────────── */}
-      <AnimatePresence>
-        {open === 'where' && (
-          <motion.div className="search-panel search-panel-where" {...popIn} transition={popTransition}>
-            {destinationField(true)}
-          </motion.div>
-        )}
+      {/* ── Desktop popovers ───────────────────────────────────────────
+          Plain conditional renders. `.search-panel` already carries a CSS
+          fade-up, and no exit animation means closing unmounts at once. */}
+      {open === 'where' && (
+        <div className="search-panel search-panel-where">
+          {destinationField(true)}
+        </div>
+      )}
 
-        {open === 'dates' && (
-          <motion.div className="search-panel search-panel-dates" {...popIn} transition={popTransition}>
-            <Calendar
+      {open === 'dates' && (
+        <div className="search-panel search-panel-dates">
+          <Calendar
               checkIn={draft.check_in}
               checkOut={draft.check_out}
               months={2}
               onChange={({ check_in, check_out }) => set({ check_in, check_out })}
             />
-            {error && <div className="search-error" role="alert">{error}</div>}
-            {datePresetRow}
-          </motion.div>
-        )}
+          {error && <div className="search-error" role="alert">{error}</div>}
+          {datePresetRow}
+        </div>
+      )}
 
-        {open === 'who' && (
-          <motion.div className="search-panel search-panel-who" {...popIn} transition={popTransition}>
-            {guestRows}
-            <button type="button" className="btn-primary search-panel-apply" onClick={submit}>
-              Search {totalGuests} guest{totalGuests === 1 ? '' : 's'}
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {open === 'who' && (
+        <div className="search-panel search-panel-who">
+          {guestRows}
+          <button type="button" className="btn-primary search-panel-apply" onClick={submit}>
+            Search {totalGuests} guest{totalGuests === 1 ? '' : 's'}
+          </button>
+        </div>
+      )}
 
-      {/* ── Mobile sheet: everything at once ─────────────────────────── */}
-      <AnimatePresence>
-        {sheet && (
-          <motion.div
-            className="search-sheet-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+      {/* ── Mobile sheet: everything at once ───────────────────────────
+          No AnimatePresence. With an exit animation this stayed mounted
+          after Search was tapped, and its fixed full-screen backdrop then
+          covered the search bar — reported as the bar disappearing. It
+          slides in via CSS and unmounts the moment it closes. */}
+      {sheet && (
+        <div className="search-sheet-backdrop">
+          <div
+            className="search-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Search stays"
           >
-            <motion.div
-              className="search-sheet"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Search stays"
-              initial={reduce ? { opacity: 0 } : { transform: 'translateY(100%)' }}
-              animate={{ transform: 'translateY(0%)', opacity: 1 }}
-              exit={reduce ? { opacity: 0 } : { transform: 'translateY(100%)' }}
-              transition={{ duration: 0.32, ease: [0.32, 0.72, 0, 1] }}
-            >
               <header className="search-sheet-head">
                 <button
                   type="button"
@@ -517,21 +495,18 @@ export default function SearchBar({ value, onSearch, compact = false }) {
                 >
                   Clear all
                 </button>
-                <motion.button
+                <button
                   type="button"
                   className="btn-primary coral search-sheet-submit"
                   onClick={submit}
-                  whileTap={{ transform: 'scale(0.97)' }}
-                  transition={{ duration: 0.13, ease: [0.23, 1, 0.32, 1] }}
                 >
                   <Icon.Search size={15} />
                   Search
-                </motion.button>
+                </button>
               </footer>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -176,6 +176,8 @@
     max-width: none;
     max-height: 92vh;
     border-radius: 22px 22px 0 0;
+    /* Slides up as a bottom sheet here rather than the desktop fade. */
+    animation: sheet-up .32s var(--ease-drawer);
   }
   .sheet-head,
   .sheet-foot { padding: 14px 16px; }

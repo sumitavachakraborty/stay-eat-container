@@ -836,7 +836,14 @@
   font: 600 11px/1 var(--f-mono); color: #fff; background: var(--c-coral);
   border-radius: 999px; padding: 4px 7px; flex-shrink: 0;
 }
-.acc-chevron { display: flex; color: var(--c-slate); flex-shrink: 0; }
+/* Rotates off the parent's .open class rather than a JS-written transform. */
+.acc-chevron {
+  display: flex; color: var(--c-slate); flex-shrink: 0;
+  transition: transform var(--d-menu) var(--ease-out);
+}
+.acc.open .acc-chevron { transform: rotate(90deg); }
+/* Fades in on mount; closing unmounts, so there is no collapse to stall. */
+.acc-panel { animation: fade-in .18s ease; }
 .acc-chips { padding: 0 2px 16px; }
 
 /* ============================================================
@@ -1224,3 +1231,28 @@
   font-size: 12.5px; color: var(--c-slate); line-height: 1.5;
 }
 .acct-note svg { flex-shrink: 0; margin-top: 2px; color: var(--c-deep-green); }
+
+/* ============================================================
+   Overlay entry animations
+
+   There is no exit animation anywhere in the app, deliberately. An exit
+   keeps the element mounted while it plays, so a stalled exit strands a
+   full-screen overlay ON screen covering the page — which is how the
+   mobile search sheet ended up hiding the search bar after a search.
+   Closing unmounts immediately; only opening animates, and with no
+   fill-mode so a non-running animation still leaves things visible.
+   ============================================================ */
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(.98) translateY(-6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.search-sheet-backdrop { animation: fade-in .2s ease; }
+.search-sheet { animation: sheet-up .32s var(--ease-drawer); }
+.drf-pop { animation: pop-in .18s var(--ease-out); }
+.drf-backdrop { animation: fade-in .2s ease; }
+

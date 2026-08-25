@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import Calendar, { shortLabel, nightsBetween } from './Calendar.jsx';
 import Icon from './Icon.jsx';
 
@@ -24,7 +23,6 @@ export default function DateRangeField({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
-  const reduce = useReducedMotion();
 
   useEffect(() => {
     if (!open) return undefined;
@@ -69,28 +67,13 @@ export default function DateRangeField({
         <div className="drf-nights">{nights} night{nights === 1 ? '' : 's'}</div>
       )}
 
-      <AnimatePresence>
-        {open && (
-          <>
-            {/* Backdrop exists only at the sheet breakpoint; on desktop CSS
-                hides it so the popover behaves like a popover. */}
-            <motion.div
-              className="drf-backdrop"
-              onClick={() => setOpen(false)}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-            />
-            <motion.div
-              className="drf-pop"
-              role="dialog"
-              aria-label="Select dates"
-              initial={reduce ? { opacity: 0 } : { opacity: 0, transform: 'scale(0.98) translateY(-6px)' }}
-              animate={{ opacity: 1, transform: 'scale(1) translateY(0px)' }}
-              exit={reduce ? { opacity: 0 } : { opacity: 0, transform: 'scale(0.99) translateY(-4px)' }}
-              transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-            >
+      {open && (
+        <>
+          {/* Backdrop exists only at the sheet breakpoint; on desktop CSS
+              hides it so the popover behaves like a popover. Both animate in
+              via CSS and unmount on close — no exit to strand. */}
+          <div className="drf-backdrop" onClick={() => setOpen(false)} />
+          <div className="drf-pop" role="dialog" aria-label="Select dates">
               <div className="drf-pop-head">
                 <span className="mono">Select dates</span>
                 <button
@@ -119,10 +102,9 @@ export default function DateRangeField({
               >
                 {checkIn && !checkOut ? 'Pick a check-out date' : 'Done'}
               </button>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+          </div>
+        </>
+      )}
     </div>
   );
 }
