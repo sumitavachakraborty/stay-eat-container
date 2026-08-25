@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Icon from './Icon.jsx';
 import Calendar, { toKey, fromKey, shortLabel, nightsBetween } from './Calendar.jsx';
 import { suggestDestinations, reverseGeocode, getCurrentPosition } from '../lib/api.js';
@@ -430,11 +431,17 @@ export default function SearchBar({ value, onSearch, compact = false }) {
       )}
 
       {/* ── Mobile sheet: everything at once ───────────────────────────
-          No AnimatePresence. With an exit animation this stayed mounted
-          after Search was tapped, and its fixed full-screen backdrop then
-          covered the search bar — reported as the bar disappearing. It
-          slides in via CSS and unmounts the moment it closes. */}
-      {sheet && (
+          Portalled to <body>. It used to render here inside .search-root,
+          which sits in .search-dock — a sticky element with z-index 90, so a
+          stacking context. Inside it the sheet's z-index 220 counts only
+          against its siblings, and .topnav (z-index 100, a sibling of the
+          dock) painted straight over the top of the sheet, hiding its header
+          and close button.
+
+          No AnimatePresence either: with an exit animation the sheet stayed
+          mounted after Search was tapped and its fixed backdrop covered the
+          page. It slides in via CSS and unmounts the moment it closes. */}
+      {sheet && createPortal(
         <div className="search-sheet-backdrop">
           <div
             className="search-sheet"
@@ -505,7 +512,8 @@ export default function SearchBar({ value, onSearch, compact = false }) {
                 </button>
               </footer>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

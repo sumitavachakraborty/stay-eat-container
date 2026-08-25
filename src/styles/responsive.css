@@ -176,8 +176,8 @@
     max-width: none;
     max-height: 92vh;
     border-radius: 22px 22px 0 0;
-    /* Slides up as a bottom sheet here rather than the desktop fade. */
-    animation: sheet-up .32s var(--ease-drawer);
+    /* No slide: bottom-anchored, so a translateY would put the footer below
+       the viewport until the animation finished. The backdrop fade carries it. */
   }
   .sheet-head,
   .sheet-foot { padding: 14px 16px; }

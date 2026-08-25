@@ -102,7 +102,7 @@
   background: #fff; border: 1px solid var(--c-hairline); border-radius: 16px;
   box-shadow: 0 12px 40px rgba(0,0,0,.14);
   padding: 8px; min-width: 260px; z-index: 60;
-  animation: fade-up .18s ease;
+  animation: rise-in .18s var(--ease-out);
 }
 .popover-menu { min-width: 240px; padding: 6px; }
 .popover-item {
@@ -157,7 +157,7 @@
   position: absolute; top: calc(100% + 12px); left: 0; right: 0;
   background: #fff; border: 1px solid var(--c-hairline); border-radius: 22px;
   box-shadow: 0 16px 48px rgba(0,0,0,.16); padding: 20px; z-index: 40;
-  animation: fade-up .18s ease;
+  animation: rise-in .18s var(--ease-out);
 }
 .search-input-label {
   display: block; font-size: 11px; font-family: var(--f-mono);
@@ -309,13 +309,24 @@
 .sheet {
   background: #fff; border-radius: 22px; width: 100%; max-width: 620px;
   max-height: 86vh; display: flex; flex-direction: column; overflow: hidden;
-  box-shadow: 0 24px 70px rgba(0,0,0,.3); animation: fade-up .24s cubic-bezier(.2,.7,.3,1);
+  box-shadow: 0 24px 70px rgba(0,0,0,.3); animation: rise-in .24s var(--ease-out);
 }
 .sheet-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 16px 20px; border-bottom: 1px solid var(--c-hairline);
 }
 .sheet-title { font-size: 16px; font-weight: 600; margin: 0; font-family: var(--f-body); }
+/* The sheet's close control. Sized for a thumb and outlined so it reads as a
+   button rather than a bare glyph. */
+.search-sheet-head .sheet-close {
+  width: 40px; height: 40px;
+  border: 1px solid var(--c-hairline); border-radius: 50%;
+  display: grid; place-items: center;
+  background: #fff; color: var(--c-near-black); cursor: pointer;
+  flex-shrink: 0;
+}
+.search-sheet-head .sheet-close:active { transform: scale(0.94); }
+
 .sheet-close {
   width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent;
   cursor: pointer; display: grid; place-items: center; color: var(--c-near-black);
@@ -843,7 +854,7 @@
 }
 .acc.open .acc-chevron { transform: rotate(90deg); }
 /* Fades in on mount; closing unmounts, so there is no collapse to stall. */
-.acc-panel { animation: fade-in .18s ease; }
+.acc-panel { animation: rise-in .18s var(--ease-out); }
 .acc-chips { padding: 0 2px 16px; }
 
 /* ============================================================
@@ -945,6 +956,11 @@
 .search-sheet-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 14px 16px; border-bottom: 1px solid var(--c-hairline); background: #fff;
+  /* Must not be squeezed. Without this the header and its close button were
+     compressible flex items, so a tall body (destination + calendar + guests)
+     could shrink them away; the scrollable body is what should absorb the
+     height, and it does because it is the only flexible child. */
+  flex-shrink: 0;
 }
 .search-sheet-body {
   flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
@@ -963,6 +979,7 @@
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--c-hairline); background: #fff;
+  flex-shrink: 0;
 }
 .search-sheet-submit {
   display: inline-flex; align-items: center; gap: 8px;
@@ -1142,15 +1159,16 @@
    arrive. The previous Motion `whileInView` version stranded every card
    in the grid at opacity 0 after a navigation.
    ============================================================ */
+/* The reveal moves; it does not fade.
+   opacity: 0 as the resting state means the content is invisible until a
+   transition runs, and a transition needs frames like anything else. Sliding
+   from 16px below leaves the content visible at every moment — worst case it
+   simply sits 16px low. Same rule as the entry animations above. */
 .reveal {
-  opacity: 0;
   transform: translateY(16px);
-  transition:
-    opacity .38s var(--ease-out),
-    transform .38s var(--ease-out);
+  transition: transform .38s var(--ease-out);
 }
 .reveal.shown {
-  opacity: 1;
   transform: none;
 }
 
@@ -1242,17 +1260,25 @@
    Closing unmounts immediately; only opening animates, and with no
    fill-mode so a non-running animation still leaves things visible.
    ============================================================ */
-@keyframes sheet-up {
-  from { transform: translateY(100%); }
-  to   { transform: translateY(0); }
-}
-@keyframes pop-in {
-  from { opacity: 0; transform: scale(.98) translateY(-6px); }
-  to   { opacity: 1; transform: none; }
+/* Entry animations for anything whose visibility matters move it, they never
+   fade it.
+
+   Animating opacity from 0 means the element is invisible at the animation's
+   first frame, and if that animation does not advance — a stalled compositor,
+   a backgrounded tab, a remount at the wrong moment — it stays invisible.
+   That single mistake has produced four separate "it disappeared" bugs in this
+   app: the results grid, the nav icons, the wishlist heart, and the search
+   sheet. So: transform-only for content, and opacity only on backdrops, where
+   a stall costs nothing but the dimming. */
+@keyframes rise-in {
+  from { transform: translateY(8px); }
+  to   { transform: none; }
 }
 
+/* Backdrops may fade: a stall there only means the page is not dimmed.
+   The sheets themselves are bottom-anchored, so they do not translate at all —
+   any translateY would put the footer below the viewport until it finished. */
 .search-sheet-backdrop { animation: fade-in .2s ease; }
-.search-sheet { animation: sheet-up .32s var(--ease-drawer); }
-.drf-pop { animation: pop-in .18s var(--ease-out); }
 .drf-backdrop { animation: fade-in .2s ease; }
+.drf-pop { animation: rise-in .18s var(--ease-out); }
 

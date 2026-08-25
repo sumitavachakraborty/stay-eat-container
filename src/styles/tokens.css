@@ -129,8 +129,10 @@ input:focus, button:focus-visible { outline: 2px solid var(--c-focus); outline-o
    visible — the safe direction. */
 @keyframes fade-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-.fade-up { animation: fade-up .6s cubic-bezier(.2,.7,.3,1); }
-.fade-in { animation: fade-in .5s ease; }
+/* Utility classes kept for markup that still references them, but they
+   rise rather than fade, for the reason given in app.css. */
+.fade-up { animation: rise-in .5s var(--ease-out); }
+.fade-in { animation: rise-in .4s var(--ease-out); }
 
 /* Status chip (mono) */
 .status {
