@@ -45,7 +45,55 @@ function StarPicker({ label, value, onChange }) {
   );
 }
 
-export default function ReviewSection({ property, initialSummary, initialReviews, hostName }) {
+/**
+ * A rating the stay holds on another platform, shown as exactly that: the
+ * figure, where it is from, what guests there keep saying, and a link out to
+ * read the reviews in full. It never mixes into the Stay&Eat numbers below.
+ */
+function ExternalRating({ data }) {
+  const asOf = data.as_of
+    ? new Date(`${data.as_of}T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+    : '';
+
+  return (
+    <div className="external-rating">
+      <div className="external-rating-head">
+        <div className="external-rating-score">
+          <Icon.Star size={20} /> {Number(data.rating).toFixed(1)}
+        </div>
+        <div className="external-rating-meta">
+          <strong>{data.count} reviews on {data.label}</strong>
+          {asOf && <span>as of {asOf}</span>}
+        </div>
+        {data.url && (
+          <a className="pill-outline" href={data.url} target="_blank" rel="noopener noreferrer">
+            Read them on {data.label} <Icon.ArrowRight size={13} />
+          </a>
+        )}
+      </div>
+
+      {data.highlights?.length > 0 && (
+        <>
+          <div className="mono external-rating-label">What guests say there</div>
+          <ul className="external-rating-points">
+            {data.highlights.map((point) => (
+              <li key={point}><Icon.Check size={15} /> <span>{point}</span></li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {data.quote?.text && (
+        <blockquote className="external-rating-quote">
+          “{data.quote.text}”
+          {data.quote.attribution && <cite>{data.quote.attribution}</cite>}
+        </blockquote>
+      )}
+    </div>
+  );
+}
+
+export default function ReviewSection({ property, initialSummary, initialReviews, hostName, external }) {
   const { isSignedIn } = useAuth();
 
   // [{ key, field, label }] for the six sub-scores, defined in app_configs.
@@ -136,6 +184,8 @@ export default function ReviewSection({ property, initialSummary, initialReviews
             <>
               <Icon.Star size={17} /> {average?.toFixed(2)} · {count} review{count === 1 ? '' : 's'}
             </>
+          ) : external?.rating > 0 ? (
+            'Guest reviews'
           ) : (
             'No reviews yet'
           )}
@@ -149,6 +199,13 @@ export default function ReviewSection({ property, initialSummary, initialReviews
         <Banner tone={banner.tone} title={banner.title} onDismiss={() => setBanner(null)}>
           {banner.text}
         </Banner>
+      )}
+
+      {external?.rating > 0 && <ExternalRating data={external} />}
+      {external?.rating > 0 && count === 0 && (
+        <p className="external-rating-note">
+          No reviews on Stay&amp;Eat yet. They appear here once the first guests have stayed.
+        </p>
       )}
 
       {/* Write form */}

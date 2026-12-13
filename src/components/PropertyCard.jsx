@@ -43,7 +43,10 @@ export default function PropertyCard({ p, idx = 0, searchQuery = {} }) {
   const [revealRef, shown] = useReveal();
 
   const liked = has(p.id);
-  const rating = Number(p.rating) || 0;
+  // A stay with no reviews here yet shows the rating it holds elsewhere.
+  const ownRating = Number(p.rating) || 0;
+  const external = ownRating > 0 ? null : p.external_rating;
+  const rating = ownRating || Number(external?.rating) || 0;
   const nights = nightsBetween(searchQuery.check_in, searchQuery.check_out);
   const nightly = Number(p.price) || 0;
 
@@ -165,7 +168,7 @@ export default function PropertyCard({ p, idx = 0, searchQuery = {} }) {
         <div className="card-title-row">
           <div className="card-place">{p.place}</div>
           {rating > 0 && (
-            <div className="card-rating">
+            <div className="card-rating" title={external ? `Rated on ${external.label || 'another site'}` : undefined}>
               <Icon.Star size={12} />
               {rating.toFixed(rating === 5 ? 1 : 2)}
             </div>

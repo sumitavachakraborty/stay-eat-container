@@ -186,6 +186,9 @@ export default function PropertyDetail() {
   }
 
   const rating = Number(p.rating) || 0;
+  // Shown in the title line only until the stay has reviews of its own.
+  const external = rating > 0 ? null : p.external_rating;
+  const paragraphs = String(p.description || '').split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
 
   return (
     <div className="app detail-page" style={{ minHeight: '100vh' }}>
@@ -212,6 +215,11 @@ export default function PropertyDetail() {
         <div className="detail-subline">
           {rating > 0 && (
             <span><Icon.Star size={13} /> {rating.toFixed(2)} · {p.reviews || 0} reviews</span>
+          )}
+          {external?.rating > 0 && (
+            <a href="#reviews" className="detail-subline-link">
+              <Icon.Star size={13} /> {Number(external.rating).toFixed(1)} · {external.count} reviews on {external.label}
+            </a>
           )}
           <span className="dot-sep">·</span>
           <span>{p.place}</span>
@@ -270,7 +278,26 @@ export default function PropertyDetail() {
               </div>
             )}
 
-            {p.description && <p className="detail-description">{p.description}</p>}
+            {paragraphs.map((text, i) => (
+              <p key={i} className="detail-description">{text}</p>
+            ))}
+
+            {p.video_url && (
+              <section className="detail-section">
+                <h2>Take a look around</h2>
+                {/* #t=0.1 makes the browser paint the first frame as the poster.
+                    preload="metadata" keeps the clip itself off the wire until
+                    someone presses play. */}
+                <video
+                  className="detail-video"
+                  src={`${p.video_url}#t=0.1`}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  aria-label={`Video tour of ${p.name}`}
+                />
+              </section>
+            )}
 
             {/* Amenities from the jsonb column */}
             {p.amenities?.length > 0 && (
@@ -324,6 +351,7 @@ export default function PropertyDetail() {
               property={p}
               initialSummary={p.review_summary}
               initialReviews={p.guest_reviews}
+              external={p.external_rating}
               hostName={p.host?.name || p.host_name}
             />
 

@@ -536,6 +536,50 @@
   display: grid; place-items: center; font-weight: 600; flex-shrink: 0;
 }
 .detail-description { font-size: 15.5px; line-height: 1.65; color: var(--c-ink); margin: 22px 0 0; }
+.detail-description + .detail-description { margin-top: 14px; }
+
+.detail-subline-link {
+  display: inline-flex; align-items: center; gap: 5px;
+  color: inherit; text-decoration: underline; text-underline-offset: 3px;
+}
+
+/* Walkthrough clip. Capped by height and left to keep its own shape, so a
+   portrait phone video sits as a tall card instead of a letterboxed banner. */
+.detail-video {
+  display: block; max-width: 100%; max-height: 520px;
+  border-radius: 22px; background: var(--c-near-black);
+}
+
+/* A rating held on another platform (see ExternalRating in ReviewSection) */
+.external-rating {
+  background: var(--c-pale-green); border-radius: 22px; padding: 22px;
+}
+.external-rating-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.external-rating-score {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--f-display); font-size: 34px; font-weight: 500;
+  letter-spacing: -0.02em; color: var(--c-deep-green);
+}
+.external-rating-meta { display: grid; gap: 2px; flex: 1; min-width: 150px; font-size: 14.5px; }
+.external-rating-meta span { color: var(--c-slate); font-size: 13px; }
+.external-rating-head .pill-outline { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.external-rating-label { margin: 20px 0 10px; }
+.external-rating-points { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+.external-rating-points li { display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; line-height: 1.45; }
+.external-rating-points svg { color: var(--c-deep-green); flex-shrink: 0; margin-top: 3px; }
+.external-rating-quote {
+  margin: 20px 0 0; padding-top: 18px; border-top: 1px solid rgba(0, 60, 51, .14);
+  font-family: var(--f-display); font-size: 19px; line-height: 1.4; color: var(--c-deep-green);
+}
+.external-rating-quote cite {
+  display: block; margin-top: 6px; font-family: var(--f-body);
+  font-size: 13px; font-style: normal; color: var(--c-slate);
+}
+.external-rating-note { color: var(--c-slate); font-size: 14px; margin: 14px 0 0; }
+@media (max-width: 640px) {
+  .external-rating { padding: 18px; }
+  .external-rating-points { grid-template-columns: 1fr; }
+}
 
 .detail-section { padding: 26px 0; border-top: 1px solid var(--c-hairline); margin-top: 26px; }
 .detail-section h2 { font-size: 19px; font-weight: 600; margin: 0 0 16px; font-family: var(--f-body); }
